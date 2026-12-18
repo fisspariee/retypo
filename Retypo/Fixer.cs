@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>The hotkey flow: copy selection -> layout fix -> AI -> paste back; and undo.</summary>
 internal sealed class Fixer
@@ -85,7 +85,7 @@ internal sealed class Fixer
         if (reason != null)
         {
             Log.Write("skipped: " + reason);
-            if (reason == "password field") _notify("В полях для паролей FixIt не работает", false);
+            if (reason == "password field") _notify("В полях для паролей Retypo не работает", false);
             return;
         }
 

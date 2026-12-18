@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FixIt", "FixIt\FixIt.csproj", "{7525C7F2-1028-47D6-BF21-2AA681D11BF2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retypo", "Retypo\Retypo.csproj", "{7525C7F2-1028-47D6-BF21-2AA681D11BF2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FixIt.Tests", "FixIt.Tests\FixIt.Tests.csproj", "{414DA36A-82DA-4E34-A311-1BC9F6625492}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retypo.Tests", "Retypo.Tests\Retypo.Tests.csproj", "{414DA36A-82DA-4E34-A311-1BC9F6625492}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

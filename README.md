@@ -1,10 +1,10 @@
-# FixIt — hotkey text fixer for Windows
+# Retypo — hotkey text fixer for Windows
 
 Select text (or just finish typing a line), press **Ctrl+Alt+F**, and the text is fixed in place:
 wrong keyboard layout (`ghbdtn` → `привет`, `руддщ` → `hello`), typos, punctuation and capital letters.
 Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts the original back.
 
-Written in C# (.NET 10, WinForms). One small `FixIt.exe` that lives in the tray.
+Written in C# (.NET 10, WinForms). One small `Retypo.exe` that lives in the tray.
 
 > ⚠️ **Privacy:** the text you fix is sent to a third-party AI API (Google, Groq or OpenRouter,
 > whichever is configured). Don't use it on passwords, secrets or anything you wouldn't paste into a chatbot.
@@ -12,7 +12,7 @@ Written in C# (.NET 10, WinForms). One small `FixIt.exe` that lives in the tray.
 
 ## Quick start
 
-1. Put `FixIt.exe` in its own folder (for example `C:\Tools\FixIt\`) and run it. A green **F** appears in the tray
+1. Put `Retypo.exe` in its own folder (for example `C:\Tools\Retypo\`) and run it. A green **F** appears in the tray
    and `config.json` is created next to the exe.
    The small build needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0);
    the `-SelfContained` build runs anywhere without it.
@@ -84,7 +84,7 @@ The previous Windows 11 style design is kept in the `design-win11` tag.
 | OpenRouter | `google/gemma-4-31b-it:free`, `openrouter/free` | 20 req/min, 50 req/day (1,000/day after a one-time $10 top-up) |
 | DeepSeek | — | No reliable free API tier (paid, but very cheap) — not included |
 
-Limits change often. `dotnet run --project FixIt.Tests -- --providers` shows which ones answer with your keys.
+Limits change often. `dotnet run --project Retypo.Tests -- --providers` shows which ones answer with your keys.
 
 ## Safety
 
@@ -94,23 +94,23 @@ Limits change often. `dotnet run --project FixIt.Tests -- --providers` shows whi
 
 ## Limitations
 
-- Apps running as administrator don't see FixIt's keystrokes unless FixIt also runs as administrator.
+- Apps running as administrator don't see Retypo's keystrokes unless Retypo also runs as administrator.
 - Undo works in the same window within 5 minutes: it re-selects the pasted text with Shift+← and pastes the original.
 - In some editors (e.g. VS Code), Ctrl+C with no selection copies the whole line.
 
 ## For developers
 
 ```powershell
-dotnet run --project FixIt.Tests                    # offline tests of the layout fix
-dotnet run --project FixIt.Tests -- --providers     # ping each provider (uses .\config.json)
-dotnet run --project FixIt.Tests -- --ai            # full pipeline on all examples
-dotnet run --project FixIt.Tests -- --screens out   # render every settings page (light + dark) to PNG
-dotnet run --project FixIt.Tests -- --icon out      # regenerate app.ico + PNG previews (copy app.ico to FixIt/)
-.\build.ps1                                         # -> dist\FixIt.exe (~4 MB, needs .NET 10 Desktop Runtime)
-.\build.ps1 -SelfContained                          # -> dist\FixIt.exe that runs without .NET installed
-python tools\export_wordlists.py                    # regenerate FixIt\Data\*.tsv.gz (pip install wordfreq)
+dotnet run --project Retypo.Tests                    # offline tests of the layout fix
+dotnet run --project Retypo.Tests -- --providers     # ping each provider (uses .\config.json)
+dotnet run --project Retypo.Tests -- --ai            # full pipeline on all examples
+dotnet run --project Retypo.Tests -- --screens out   # render every settings page (light + dark) to PNG
+dotnet run --project Retypo.Tests -- --icon out      # regenerate app.ico + PNG previews (copy app.ico to Retypo/)
+.\build.ps1                                         # -> dist\Retypo.exe (~4 MB, needs .NET 10 Desktop Runtime)
+.\build.ps1 -SelfContained                          # -> dist\Retypo.exe that runs without .NET installed
+python tools\export_wordlists.py                    # regenerate Retypo\Data\*.tsv.gz (pip install wordfreq)
 ```
 
-Logs: `fixit.log` next to the exe (errors and stats only, never your text).
+Logs: `retypo.log` next to the exe (errors and stats only, never your text).
 
 Word lists: [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, data under CC BY-SA 4.0.

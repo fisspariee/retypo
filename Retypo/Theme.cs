@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>
 /// Monochrome dashboard palette: soft grey background, white rounded cards, charcoal ("ink")

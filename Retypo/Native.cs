@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>Win32 calls: hotkeys, synthetic key presses, foreground window.</summary>
 internal static class Native

@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>One hotkey use. Never contains the text itself, only its length.</summary>
 internal sealed class FixRecord

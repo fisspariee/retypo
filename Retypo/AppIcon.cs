@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>
 /// The app logo, drawn in code so the tray, the window and app.ico always match:

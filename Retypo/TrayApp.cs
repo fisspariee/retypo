@@ -6,7 +6,7 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>Tray icon, menu and global hotkeys.</summary>
 internal sealed class TrayApp : ApplicationContext
@@ -88,11 +88,11 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     private void UpdateTooltip() =>
-        _tray.Text = _fixer.Enabled ? $"FixIt — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" : "FixIt (выключен)";
+        _tray.Text = _fixer.Enabled ? $"Retypo — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" : "Retypo (выключен)";
 
     private void Notify(string message, bool isError)
     {
-        _tray.ShowBalloonTip(isError ? 5000 : 1500, "FixIt", message, isError ? ToolTipIcon.Warning : ToolTipIcon.None);
+        _tray.ShowBalloonTip(isError ? 5000 : 1500, "Retypo", message, isError ? ToolTipIcon.Warning : ToolTipIcon.None);
     }
 
     private void ToggleEnabled() => SetEnabled(!_fixer.Enabled);

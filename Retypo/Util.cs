@@ -5,13 +5,13 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace FixIt;
+namespace Retypo;
 
-/// <summary>Appends to fixit.log next to the exe. Never logs the user's text.</summary>
+/// <summary>Appends to retypo.log next to the exe. Never logs the user's text.</summary>
 internal static class Log
 {
     private static readonly object Lock = new();
-    public static string Path => System.IO.Path.Combine(AppConfig.AppDir, "fixit.log");
+    public static string Path => System.IO.Path.Combine(AppConfig.AppDir, "retypo.log");
 
     public static void Write(string msg)
     {

@@ -6,9 +6,9 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using static FixIt.Theme;
+using static Retypo.Theme;
 
-namespace FixIt;
+namespace Retypo;
 
 // Windows 11 style controls drawn by hand (WinForms' own look is from Windows 7).
 
@@ -713,14 +713,15 @@ internal static class Startup
         get
         {
             using var k = Registry.CurrentUser.OpenSubKey(RunKey);
-            return k?.GetValue("FixIt") is string s && s.Contains(Environment.ProcessPath ?? "\0", StringComparison.OrdinalIgnoreCase);
+            return k?.GetValue("Retypo") is string s && s.Contains(Environment.ProcessPath ?? "\0", StringComparison.OrdinalIgnoreCase);
         }
     }
 
     public static void Set(bool on)
     {
         using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) k.SetValue("FixIt", $"\"{Environment.ProcessPath}\"");
-        else k.DeleteValue("FixIt", false);
+        k.DeleteValue("FixIt", false); // entry of the app's old name
+        if (on) k.SetValue("Retypo", $"\"{Environment.ProcessPath}\"");
+        else k.DeleteValue("Retypo", false);
     }
 }

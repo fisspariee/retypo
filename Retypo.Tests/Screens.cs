@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
-using FixIt;
+using Retypo;
 
 /// <summary>Renders every settings page to PNG off-screen, without taking focus.</summary>
 internal static class Screens

@@ -5,7 +5,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>
 /// Word-frequency list for one language (exported from the `wordfreq` project by

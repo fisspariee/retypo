@@ -12,7 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace FixIt;
+namespace Retypo;
 
 public class AllProvidersFailedException : Exception
 {
@@ -133,7 +133,7 @@ public static class AiClient
             Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
         };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", p.ResolveKey());
-        req.Headers.TryAddWithoutValidation("X-Title", "FixIt"); // shown on OpenRouter's dashboard
+        req.Headers.TryAddWithoutValidation("X-Title", "Retypo"); // shown on OpenRouter's dashboard
 
         using var cts = new CancellationTokenSource(timeout);
         using var resp = await Http.SendAsync(req, cts.Token).ConfigureAwait(false);

@@ -4,7 +4,7 @@ dist/
 .vs/
 *.user
 config.json
-fixit.log
+retypo.log
 __pycache__/
 backup/
 stats.json

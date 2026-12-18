@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>
 /// Local keyboard-layout fixer for EN &lt;-&gt; RU / UA.

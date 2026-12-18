@@ -5,9 +5,9 @@ using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
-using static FixIt.Theme;
+using static Retypo.Theme;
 
-namespace FixIt;
+namespace Retypo;
 
 // Building blocks of the "Обзор" dashboard page.
 

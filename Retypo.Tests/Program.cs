@@ -1,8 +1,8 @@
 // Test script: runs the examples through the local layout fix, and optionally the AI.
 //
-//   dotnet run --project FixIt.Tests                         local layout fix only, no network
-//   dotnet run --project FixIt.Tests -- --providers          ping each provider (uses ..\config.json)
-//   dotnet run --project FixIt.Tests -- --ai                 full pipeline on every example
+//   dotnet run --project Retypo.Tests                         local layout fix only, no network
+//   dotnet run --project Retypo.Tests -- --providers          ping each provider (uses ..\config.json)
+//   dotnet run --project Retypo.Tests -- --ai                 full pipeline on every example
 //   add  --config path\to\config.json  to use another config file
 using System;
 using System.Diagnostics;
@@ -10,7 +10,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using FixIt;
+using Retypo;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -78,10 +78,10 @@ if (ii >= 0 && ii + 1 < args.Length)
     // --icon <dir>: writes app.ico and PNG previews of the logo.
     var dir = args[ii + 1];
     System.IO.Directory.CreateDirectory(dir);
-    FixIt.AppIcon.SaveIco(System.IO.Path.Combine(dir, "app.ico"));
+    Retypo.AppIcon.SaveIco(System.IO.Path.Combine(dir, "app.ico"));
     foreach (var size in new[] { 16, 24, 32, 48, 256 })
         foreach (var on in new[] { true, false })
-            using (var bmp = FixIt.AppIcon.Render(size, on))
+            using (var bmp = Retypo.AppIcon.Render(size, on))
                 bmp.Save(System.IO.Path.Combine(dir, $"icon_{size}{(on ? "" : "_off")}.png"));
     Console.WriteLine("icon written to " + dir);
     return 0;

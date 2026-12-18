@@ -1,5 +1,5 @@
 """Exports the en/ru/uk word-frequency lists from the `wordfreq` package into
-compact gzip files that the C# app embeds (FixIt/Data/<lang>.tsv.gz).
+compact gzip files that the C# app embeds (Retypo/Data/<lang>.tsv.gz).
 
 Format: one "word<TAB>zipf*10" line per word, sorted by word (ordinal), so the
 app can keep them in one buffer and binary-search them.
@@ -12,7 +12,7 @@ import os
 from wordfreq import get_frequency_dict
 
 MIN_ZIPF = float(os.environ.get("MIN_ZIPF", "1.5"))
-OUT = os.path.join(os.path.dirname(__file__), "..", "FixIt", "Data")
+OUT = os.path.join(os.path.dirname(__file__), "..", "Retypo", "Data")
 
 os.makedirs(OUT, exist_ok=True)
 for lang in ("en", "ru", "uk"):

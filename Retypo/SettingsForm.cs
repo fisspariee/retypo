@@ -10,9 +10,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using static FixIt.Theme;
+using static Retypo.Theme;
 
-namespace FixIt;
+namespace Retypo;
 
 /// <summary>
 /// Settings window in the style of Windows 11 Settings / PowerToys: sidebar, setting cards
@@ -48,7 +48,7 @@ internal sealed class SettingsForm : Form
         _quit = quit;
         _stats = stats ?? Stats.Load();
 
-        Text = "FixIt — настройки";
+        Text = "Retypo — настройки";
         Font = Body;
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -104,7 +104,7 @@ internal sealed class SettingsForm : Form
         }
         catch (Exception e)
         {
-            MessageBox.Show(this, "Не удалось сохранить настройки: " + e.Message, "FixIt", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, "Не удалось сохранить настройки: " + e.Message, "Retypo", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -120,7 +120,7 @@ internal sealed class SettingsForm : Form
         {
             var g = e.Graphics;
             AppIcon.Draw(g, new Rectangle(S(6), S(6), S(34), S(34)), true);
-            TextRenderer.DrawText(g, "FixIt", Logo, new Point(S(48), S(5)), _t.Text);
+            TextRenderer.DrawText(g, "Retypo", Logo, new Point(S(48), S(5)), _t.Text);
         };
 
         _navList = new Panel { Dock = DockStyle.Fill, BackColor = _t.Sidebar };
@@ -132,7 +132,7 @@ internal sealed class SettingsForm : Form
         {
             var g = e.Graphics;
             _t.PaintInk(g, new Rectangle(0, 0, promo.Width, promo.Height), S(18));
-            TextRenderer.DrawText(g, "Проверьте FixIt", BodyStrong, new Rectangle(0, S(18), promo.Width, S(24)), _t.InkText, TextFormatFlags.HorizontalCenter);
+            TextRenderer.DrawText(g, "Проверьте Retypo", BodyStrong, new Rectangle(0, S(18), promo.Width, S(24)), _t.InkText, TextFormatFlags.HorizontalCenter);
             TextRenderer.DrawText(g, "Вставьте текст с ошибками и посмотрите результат", Caption,
                 new Rectangle(S(16), S(46), promo.Width - S(32), S(40)), _t.InkMuted, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
         };
@@ -151,8 +151,8 @@ internal sealed class SettingsForm : Form
             y += S(44);
         }
         Link(Glyph.Code, "config.json", () => OpenUrl(AppConfig.ConfigPath));
-        Link("\uE897", "Справка", () => OpenUrl("https://github.com/fisspariee/fixit#readme"));
-        if (_quit != null) Link("\uE7E8", "Выйти из FixIt", () => { Close(); _quit(); });
+        Link("\uE897", "Справка", () => OpenUrl("https://github.com/fisspariee/retypo#readme"));
+        if (_quit != null) Link("\uE7E8", "Выйти из Retypo", () => { Close(); _quit(); });
 
         side.Controls.Add(_navList);
         side.Controls.Add(bottom);
@@ -276,7 +276,7 @@ internal sealed class SettingsForm : Form
             if (string.Equals(box.Value, other, StringComparison.OrdinalIgnoreCase))
             {
                 box.Value = isFix ? _cfg.HotkeyFix : _cfg.HotkeyUndo;
-                (isFix ? fixCard : undoCard).Description = "Это сочетание уже занято другой командой FixIt";
+                (isFix ? fixCard : undoCard).Description = "Это сочетание уже занято другой командой Retypo";
                 return;
             }
             if (isFix) _cfg.HotkeyFix = box.Value; else _cfg.HotkeyUndo = box.Value;
@@ -706,7 +706,7 @@ internal sealed class SettingsForm : Form
     {
         if (_expanded == null) return;
         var prov = _expanded.Provider;
-        if (MessageBox.Show(this, $"Удалить «{prov.Name}»?", "FixIt", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show(this, $"Удалить «{prov.Name}»?", "Retypo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         var row = _expanded;
         _cfg.Providers.Remove(prov);
         _rows.Remove(row);
@@ -799,7 +799,7 @@ internal sealed class SettingsForm : Form
         var p = Page("Исключения");
         _exPage = p;
         p.Controls.Add(Note("В этих программах горячая клавиша ничего не делает: игры, терминалы, менеджеры паролей. " +
-                            "Поля для паролей FixIt пропускает везде сам."));
+                            "Поля для паролей Retypo пропускает везде сам."));
 
         var pick = new ComboField(_t, true, S(240));
         pick.Box!.PlaceholderText = "game.exe";
@@ -809,7 +809,7 @@ internal sealed class SettingsForm : Form
             var names = Process.GetProcesses()
                 .Where(pr => { try { return pr.MainWindowHandle != IntPtr.Zero; } catch { return false; } })
                 .Select(pr => pr.ProcessName.ToLowerInvariant() + ".exe")
-                .Where(n => n != "fixit.exe").Distinct().OrderBy(n => n);
+                .Where(n => n != "retypo.exe").Distinct().OrderBy(n => n);
             foreach (var n in names) pick.Items.Add(n);
         };
         var add = new FluentButton(_t, "Добавить", true, Glyph.Add);
@@ -923,7 +923,7 @@ internal sealed class SettingsForm : Form
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             AppIcon.Draw(g, new Rectangle(S(22), S(26), S(68), S(68)), true);
-            TextRenderer.DrawText(g, "FixIt", Subtitle, new Point(S(110), S(24)), _t.Text);
+            TextRenderer.DrawText(g, "Retypo", Subtitle, new Point(S(110), S(24)), _t.Text);
             TextRenderer.DrawText(g, "Версия " + version, Caption, new Point(S(111), S(52)), _t.Muted);
             TextRenderer.DrawText(g, "Исправляет раскладку, опечатки и пунктуацию в русском, украинском и английском тексте по горячей клавише.",
                 Body, new Rectangle(S(110), S(74), hero.Width - S(130), S(40)), _t.Text, TextFormatFlags.WordBreak);
@@ -945,9 +945,9 @@ internal sealed class SettingsForm : Form
             c.Click += (_, _) => OpenUrl(url);
             return c;
         }
-        var gh = Link(Glyph.Code, "Исходный код", "github.com/fisspariee/fixit", "https://github.com/fisspariee/fixit");
+        var gh = Link(Glyph.Code, "Исходный код", "github.com/fisspariee/retypo", "https://github.com/fisspariee/retypo");
         var cfg = Link(Glyph.Settings, "Открыть config.json", "Все настройки в одном файле рядом с программой", AppConfig.ConfigPath);
-        var dir = Link(Glyph.Folder, "Открыть папку программы", "Там же журнал fixit.log (без вашего текста)", AppConfig.AppDir);
+        var dir = Link(Glyph.Folder, "Открыть папку программы", "Там же журнал retypo.log (без вашего текста)", AppConfig.AppDir);
         Join(gh, cfg, dir);
         foreach (var c in new[] { gh, cfg, dir }) p.Controls.Add(c);
 
@@ -1045,7 +1045,7 @@ internal sealed class ProviderRow : Panel, IAutoHeight
     }
 }
 
-/// <summary>White pill in the header: status dot, "FixIt включён · Ctrl+Alt+F"; click toggles.</summary>
+/// <summary>White pill in the header: status dot, "Retypo включён · Ctrl+Alt+F"; click toggles.</summary>
 internal sealed class StatusPill : FluentControl
 {
     private string _hotkey;

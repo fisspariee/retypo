@@ -9,10 +9,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <RootNamespace>FixIt</RootNamespace>
-    <AssemblyName>FixIt</AssemblyName>
+    <RootNamespace>Retypo</RootNamespace>
+    <AssemblyName>Retypo</AssemblyName>
     <Version>2.3.0</Version>
-    <Product>FixIt</Product>
+    <Product>Retypo</Product>
     <Description>Hotkey text fixer: keyboard layout, typos, punctuation (ru/uk/en)</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
@@ -22,7 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="FixIt.Tests" />
+    <InternalsVisibleTo Include="Retypo.Tests" />
   </ItemGroup>
 
   <ItemGroup>

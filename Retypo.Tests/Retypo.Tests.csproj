@@ -10,7 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FixIt\FixIt.csproj" />
+    <ProjectReference Include="..\Retypo\Retypo.csproj" />
   </ItemGroup>
 
 </Project>
