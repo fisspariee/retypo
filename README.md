@@ -55,7 +55,7 @@ Tray menu → **Start with Windows** to launch it at login. Double-click the tra
 
 | Provider | Default model | Free limits (approx.) |
 |---|---|---|
-| Google Gemini API | `gemini-3.5-flash-lite` | Free tier; exact limits per model are shown at https://aistudio.google.com/rate-limit |
+| Google Gemini API | `gemini-3.1-flash-lite` | Free tier; exact limits per model are shown at https://aistudio.google.com/rate-limit |
 | Groq | `openai/gpt-oss-120b` | ~30 req/min, ~1,000 req/day; very fast |
 | OpenRouter | `google/gemma-4-31b-it:free`, `openrouter/free` | 20 req/min, 50 req/day (1,000/day after a one-time $10 top-up) |
 | DeepSeek | — | No reliable free API tier (paid, but very cheap) — not included |

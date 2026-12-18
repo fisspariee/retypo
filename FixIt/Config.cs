@@ -67,7 +67,7 @@ public sealed class AppConfig
     public static List<ProviderConfig> DefaultProviders() => new()
     {
         new() { Name = "Gemini Flash-Lite", BaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/",
-                Model = "gemini-3.5-flash-lite", ApiKey = "PASTE_GEMINI_KEY_HERE", ExtraBody = new JsonObject() },
+                Model = "gemini-3.1-flash-lite", ApiKey = "PASTE_GEMINI_KEY_HERE", ExtraBody = new JsonObject() },
         new() { Name = "Groq gpt-oss-120b", BaseUrl = "https://api.groq.com/openai/v1",
                 Model = "openai/gpt-oss-120b", ApiKey = "PASTE_GROQ_KEY_HERE",
                 ExtraBody = new JsonObject { ["reasoning_effort"] = "low" } },
