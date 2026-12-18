@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Only for System.Windows.Automation (password-field detection). -->
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>FixIt</RootNamespace>
+    <AssemblyName>FixIt</AssemblyName>
+    <Version>2.0.0</Version>
+    <Product>FixIt</Product>
+    <Description>Hotkey text fixer: keyboard layout, typos, punctuation (ru/uk/en)</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Clipboard.GetData is marked obsolete in .NET 10; we only use it to copy formats back. -->
+    <NoWarn>$(NoWarn);WFDEV005;SYSLIB0050</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\*.tsv.gz" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

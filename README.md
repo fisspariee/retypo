@@ -4,6 +4,8 @@ Select text (or just finish typing a line), press **Ctrl+Alt+F**, and the text i
 wrong keyboard layout (`ghbdtn` → `привет`, `руддщ` → `hello`), typos, punctuation and capital letters.
 Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts the original back.
 
+Written in C# (.NET 10, WinForms). One small `FixIt.exe` that lives in the tray.
+
 > ⚠️ **Privacy:** the text you fix is sent to a third-party AI API (Google, Groq or OpenRouter,
 > whichever is configured). Don't use it on passwords, secrets or anything you wouldn't paste into a chatbot.
 > Free tiers of these services may use your requests to improve their models.
@@ -12,6 +14,8 @@ Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts t
 
 1. Put `FixIt.exe` in its own folder (for example `C:\Tools\FixIt\`) and run it. A green **F** appears in the tray
    and `config.json` is created next to the exe.
+   The small build needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0);
+   the `-SelfContained` build runs anywhere without it.
 2. Get at least one free API key (2 minutes each, no card needed):
    - **Google Gemini** — https://aistudio.google.com/apikey
    - **Groq** — https://console.groq.com/keys
@@ -20,15 +24,15 @@ Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts t
 4. Select some text anywhere and press **Ctrl+Alt+F**.
 
 Without any key, only the local layout fix runs (no typos/punctuation).
-
-To start with Windows: press Win+R, type `shell:startup`, and put a shortcut to `FixIt.exe` there.
+Tray menu → **Start with Windows** to launch it at login. Double-click the tray icon to pause/resume.
 
 ## How it works
 
 1. Hotkey → the selected text is copied (your clipboard is saved first and restored after).
    If nothing is selected, the line up to the cursor is selected (Shift+Home).
 2. **Local layout fix**: each word is converted EN↔RU / EN↔UA if the converted word is a real word
-   (checked against word-frequency lists) and the original isn't.
+   and the original isn't. Word frequencies come from the [wordfreq](https://github.com/rspeer/wordfreq)
+   lists (en/ru/uk, embedded in the exe, ~20 MB of RAM).
 3. **AI**: the text goes to the first working provider with a strict "fix, don't translate, return only the text" prompt.
    If a provider fails, times out (5 s) or hits its rate limit, the next one is tried.
 4. The result is pasted over the selection. If every provider fails, a notification shows the error
@@ -56,26 +60,31 @@ To start with Windows: press Win+R, type `shell:startup`, and put a shortcut to 
 | OpenRouter | `google/gemma-4-31b-it:free`, `openrouter/free` | 20 req/min, 50 req/day (1,000/day after a one-time $10 top-up) |
 | DeepSeek | — | No reliable free API tier (paid, but very cheap) — not included |
 
-Limits change often. Run `python test_examples.py --providers` to see which ones answer with your keys.
+Limits change often. `dotnet run --project FixIt.Tests -- --providers` shows which ones answer with your keys.
+
+## Safety
+
+- Password fields are detected through Windows UI Automation (works in most apps and browsers) and skipped.
+- Apps in `excluded_apps` are skipped.
+- If you switch windows while the AI is answering, nothing is pasted.
 
 ## Limitations
 
-- Password fields: blocked for classic Windows password boxes. Browsers don't expose this, but they don't
-  allow copying from password fields either, so FixIt stops with "Nothing selected".
-- Apps running as administrator can't see FixIt's hotkey unless FixIt also runs as administrator.
+- Apps running as administrator don't see FixIt's keystrokes unless FixIt also runs as administrator.
 - Undo works in the same window within 5 minutes: it re-selects the pasted text with Shift+← and pastes the original.
-- Only plain text clipboard content is saved/restored (images in the clipboard are lost after a fix).
 - In some editors (e.g. VS Code), Ctrl+C with no selection copies the whole line.
 
 ## For developers
 
 ```powershell
-pip install -r requirements.txt
-python main.py                      # run from source (config.json next to main.py)
-python test_examples.py             # offline tests of the layout fix
-python test_examples.py --providers # ping each provider with your keys
-python test_examples.py --ai        # full pipeline on all examples
-.\build.ps1                         # -> dist\FixIt.exe
+dotnet run --project FixIt.Tests                    # offline tests of the layout fix
+dotnet run --project FixIt.Tests -- --providers     # ping each provider (uses .\config.json)
+dotnet run --project FixIt.Tests -- --ai            # full pipeline on all examples
+.\build.ps1                                         # -> dist\FixIt.exe (~4 MB, needs .NET 10 Desktop Runtime)
+.\build.ps1 -SelfContained                          # -> dist\FixIt.exe that runs without .NET installed
+python tools\export_wordlists.py                    # regenerate FixIt\Data\*.tsv.gz (pip install wordfreq)
 ```
 
 Logs: `fixit.log` next to the exe (errors and stats only, never your text).
+
+Word lists: [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, data under CC BY-SA 4.0.

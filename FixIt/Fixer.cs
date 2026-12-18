@@ -1,0 +1,193 @@
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace FixIt;
+
+/// <summary>The hotkey flow: copy selection -> layout fix -> AI -> paste back; and undo.</summary>
+internal sealed class Fixer
+{
+    private sealed record LastFix(string Original, string Fixed, IntPtr Hwnd, DateTime Time);
+
+    private readonly Action<string, bool> _notify; // (message, isError)
+    private bool _busy;
+    private LastFix? _last;
+    private Task<LayoutFixer>? _layout;
+
+    public AppConfig Config { get; private set; }
+    public bool Enabled { get; set; } = true;
+
+    public Fixer(AppConfig cfg, Action<string, bool> notify)
+    {
+        _notify = notify;
+        Config = cfg;
+        Reconfigure(cfg);
+    }
+
+    public void Reconfigure(AppConfig cfg)
+    {
+        Config = cfg;
+        _layout = LayoutFixer.CreateAsync(cfg.Languages); // loads word lists in the background
+    }
+
+    public Task FixAsync() => Guard(DoFixAsync);
+    public Task UndoAsync() => Guard(DoUndoAsync);
+
+    private async Task Guard(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await action(); }
+        catch (Exception e)
+        {
+            Log.Write("ERROR " + e);
+            _notify("Error: " + e.Message, true);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task<string?> BlockedReasonAsync()
+    {
+        if (!Enabled) return "disabled";
+        var proc = Native.ForegroundProcessName();
+        if (proc.Length > 0 && Config.ExcludedApps.Any(a =>
+                string.Equals(a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a : a + ".exe", proc,
+                    StringComparison.OrdinalIgnoreCase)))
+            return "excluded app " + proc;
+        if (await PasswordField.IsFocusedAsync()) return "password field";
+        return null;
+    }
+
+    private static (string lead, string core, string trail) SplitWhitespace(string s)
+    {
+        var core = s.Trim();
+        if (core.Length == 0) return (s, "", "");
+        int start = s.IndexOf(core, StringComparison.Ordinal);
+        return (s[..start], core, s[(start + core.Length)..]);
+    }
+
+    private async Task PasteAsync(string text, System.Windows.Forms.DataObject? saved)
+    {
+        ClipboardHelper.SetText(text);
+        await Task.Delay(30);
+        Native.SendChord(Native.VK_CONTROL, Native.VK_V);
+        if (Config.RestoreClipboard)
+        {
+            await Task.Delay(Config.RestoreDelayMs); // the app reads the clipboard after it gets Ctrl+V
+            ClipboardHelper.Restore(saved);
+        }
+    }
+
+    private async Task DoFixAsync()
+    {
+        var reason = await BlockedReasonAsync();
+        if (reason != null)
+        {
+            Log.Write("skipped: " + reason);
+            if (reason == "password field") _notify("Not used in password fields", false);
+            return;
+        }
+
+        await Native.WaitModifiersReleasedAsync();
+        var hwnd = Native.GetForegroundWindow();
+        var saved = ClipboardHelper.Save();
+
+        var text = await ClipboardHelper.CopySelectionAsync();
+        if (string.IsNullOrEmpty(text) && Config.SelectLineIfNothingSelected)
+        {
+            Native.SendChord(Native.VK_SHIFT, Native.VK_HOME); // select from the cursor to the line start
+            await Task.Delay(50);
+            text = await ClipboardHelper.CopySelectionAsync();
+        }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ClipboardHelper.Restore(saved);
+            _notify("Nothing selected", false);
+            return;
+        }
+
+        var (lead, core, trail) = SplitWhitespace(text);
+        string fixedText = core, provider = "local";
+        if (Config.LocalLayoutFix && _layout != null)
+            fixedText = (await _layout).Fix(fixedText);
+
+        if (Config.UseAi)
+        {
+            try
+            {
+                (fixedText, provider) = await AiClient.CorrectAsync(fixedText, Config);
+            }
+            catch (NoProvidersException)
+            {
+                provider = "layout only, no API key";
+            }
+            catch (AllProvidersFailedException e)
+            {
+                ClipboardHelper.Restore(saved);
+                _notify("Not fixed: " + Shorten(e.Message, 220), true);
+                return; // don't touch the text
+            }
+        }
+
+        if (Native.GetForegroundWindow() != hwnd)
+        {
+            ClipboardHelper.Restore(saved);
+            _notify("You switched windows, so the text was left as it was", true);
+            return;
+        }
+
+        var result = lead + fixedText + trail;
+        if (result == text)
+        {
+            ClipboardHelper.Restore(saved);
+            if (Config.NotifySuccess) _notify("Already correct ✓", false);
+            return;
+        }
+
+        await PasteAsync(result, saved);
+        _last = new LastFix(text, result, hwnd, DateTime.Now);
+        Log.Write($"fixed {text.Length} chars via {provider}");
+        if (Config.NotifySuccess) _notify($"Fixed ✓ ({provider})", false);
+    }
+
+    private async Task DoUndoAsync()
+    {
+        if (_last == null) { _notify("Nothing to undo", false); return; }
+        if (Native.GetForegroundWindow() != _last.Hwnd || DateTime.Now - _last.Time > TimeSpan.FromMinutes(5))
+        {
+            _notify("Undo works only in the same window, within 5 minutes", false);
+            return;
+        }
+        await Native.WaitModifiersReleasedAsync();
+        var saved = ClipboardHelper.Save();
+        // The cursor is right after the pasted text: select it back, then paste the original.
+        int n = _last.Fixed.Replace("\r\n", "\n").Length;
+        Native.SendChord(n, Native.VK_SHIFT, Native.VK_LEFT);
+        await Task.Delay(50);
+        await PasteAsync(_last.Original, saved);
+        _last = null;
+        _notify("Original text restored", false);
+    }
+
+    private static string Shorten(string s, int n) => s.Length <= n ? s : s[..n] + "…";
+}
+
+/// <summary>UI Automation check: is the focused control a password box? Works in most apps and browsers.</summary>
+internal static class PasswordField
+{
+    public static async Task<bool> IsFocusedAsync()
+    {
+        var check = Task.Run(() =>
+        {
+            try
+            {
+                var el = System.Windows.Automation.AutomationElement.FocusedElement;
+                return el != null && el.Current.IsPassword;
+            }
+            catch { return false; }
+        });
+        // UI Automation can hang on a frozen app: don't wait for it more than 300 ms.
+        var done = await Task.WhenAny(check, Task.Delay(300));
+        return done == check && check.Result;
+    }
+}

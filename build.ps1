@@ -1,18 +1,16 @@
-# Builds dist\FixIt.exe (single file, no console window).
+# Builds dist\FixIt.exe
+#   .\build.ps1                 small exe (~6 MB), needs the .NET 10 Desktop Runtime (already on this PC)
+#   .\build.ps1 -SelfContained  bigger exe that runs on any Windows 10/11 x64 PC without installing anything
+param([switch]$SelfContained)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-# Only bundle the en / ru / uk word lists (all languages would add ~50 MB).
-$wf = python -c "import wordfreq,os;print(os.path.join(os.path.dirname(wordfreq.__file__),'data'))"
-$data = @()
-foreach ($size in "large", "small") {
-    foreach ($lang in "en", "ru", "uk") {
-        $data += "--add-data"; $data += "$wf\${size}_$lang.msgpack.gz;wordfreq\data"
-    }
-}
+$sc = if ($SelfContained) { "true" } else { "false" }
+dotnet publish FixIt\FixIt.csproj -c Release -r win-x64 --self-contained $sc `
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:EnableCompressionInSingleFile=$sc -p:DebugType=none -o dist
+if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
-python -m PyInstaller --noconfirm --onefile --windowed --name FixIt `
-    --hidden-import pystray._win32 `
-    @data `
-    main.py
-Write-Host "Done: dist\FixIt.exe (config.json is created next to it on first run)"
+# Reuse the dev config (with your API keys) if dist has none yet.
+if ((Test-Path config.json) -and -not (Test-Path dist\config.json)) { Copy-Item config.json dist\config.json }
+Get-Item dist\FixIt.exe | ForEach-Object { "Done: $($_.FullName) ($([math]::Round($_.Length / 1MB, 1)) MB)" }
