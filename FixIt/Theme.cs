@@ -1,63 +1,125 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace FixIt;
 
-/// <summary>Light/dark colors that follow the Windows app theme.</summary>
+/// <summary>
+/// Windows 11 style palette (like the Settings app and PowerToys): light/dark from the
+/// system theme, accent color from the user's Windows accent.
+/// </summary>
 internal sealed class Theme
 {
     public bool Dark { get; }
-    public Color Back { get; }     // window background
-    public Color Surface { get; }  // inputs, cards
-    public Color Nav { get; }      // sidebar
-    public Color NavHover { get; }
+    public Color Back { get; }        // window background
+    public Color Card { get; }        // setting cards
+    public Color CardHover { get; }
+    public Color CardBorder { get; }
+    public Color Input { get; }       // text boxes
+    public Color InputBorder { get; }
     public Color Text { get; }
     public Color Muted { get; }
-    public Color Border { get; }
+    public Color Disabled { get; }
     public Color Accent { get; }
-    public Color AccentText => Color.White;
+    public Color AccentHover { get; }
+    public Color OnAccent { get; }
+    public Color NavSelected { get; }
+    public Color NavHover { get; }
     public Color Good { get; }
     public Color Bad { get; }
+    public Color Warn { get; }
 
-    public static readonly Font Body = new("Segoe UI", 10f);
-    public static readonly Font Small = new("Segoe UI", 9f);
-    public static readonly Font Bold = new("Segoe UI Semibold", 10f);
-    public static readonly Font Title = new("Segoe UI Semibold", 15f);
-    public static readonly Font Section = new("Segoe UI Semibold", 11f);
-    public static readonly Font NavFont = new("Segoe UI", 10.5f);
+    // Fonts: Segoe UI Variable is the Windows 11 UI font; GDI falls back to Segoe UI.
+    public static readonly string UiFamily = FontExists("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
+    public static readonly string DisplayFamily = FontExists("Segoe UI Variable Display") ? "Segoe UI Variable Display" : "Segoe UI";
+    public static readonly string IconFamily = FontExists("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
+
+    public static readonly Font Body = new(UiFamily, 10f);
+    public static readonly Font BodyStrong = new(UiFamily, 10f, FontStyle.Bold);
+    public static readonly Font Caption = new(UiFamily, 8.75f);
+    public static readonly Font Subtitle = new(DisplayFamily, 13f, FontStyle.Bold);
+    public static readonly Font PageTitle = new(DisplayFamily, 21f, FontStyle.Bold);
+    public static readonly Font Icon16 = new(IconFamily, 12f);
+    public static readonly Font Icon12 = new(IconFamily, 9f);
+    public static readonly Font Icon24 = new(IconFamily, 18f);
+
+    private static bool FontExists(string name)
+    {
+        using var f = new Font(name, 10f);
+        return string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase);
+    }
 
     private Theme(bool dark)
     {
         Dark = dark;
+        var accent = SystemAccent() ?? Color.FromArgb(0, 120, 212);
         if (dark)
         {
             Back = Color.FromArgb(32, 32, 32);
-            Surface = Color.FromArgb(45, 45, 45);
-            Nav = Color.FromArgb(26, 26, 26);
-            NavHover = Color.FromArgb(50, 50, 50);
-            Text = Color.FromArgb(240, 240, 240);
-            Muted = Color.FromArgb(160, 160, 160);
-            Border = Color.FromArgb(70, 70, 70);
-            Accent = Color.FromArgb(46, 160, 67);
-            Good = Color.FromArgb(87, 199, 111);
-            Bad = Color.FromArgb(255, 123, 114);
+            Card = Color.FromArgb(43, 43, 43);
+            CardHover = Color.FromArgb(50, 50, 50);
+            CardBorder = Color.FromArgb(29, 29, 29);
+            Input = Color.FromArgb(45, 45, 45);
+            InputBorder = Color.FromArgb(70, 70, 70);
+            Text = Color.FromArgb(255, 255, 255);
+            Muted = Color.FromArgb(200, 200, 200);
+            Disabled = Color.FromArgb(120, 120, 120);
+            Accent = Lighten(accent, 0.35f); // Windows uses a lighter accent on dark backgrounds
+            AccentHover = Lighten(accent, 0.5f);
+            OnAccent = Color.Black;
+            NavSelected = Color.FromArgb(45, 45, 45);
+            NavHover = Color.FromArgb(40, 40, 40);
+            Good = Color.FromArgb(108, 203, 95);
+            Bad = Color.FromArgb(255, 153, 164);
+            Warn = Color.FromArgb(252, 225, 0);
         }
         else
         {
-            Back = Color.FromArgb(249, 249, 249);
-            Surface = Color.White;
-            Nav = Color.FromArgb(238, 238, 238);
-            NavHover = Color.FromArgb(225, 225, 225);
+            Back = Color.FromArgb(243, 243, 243);
+            Card = Color.FromArgb(251, 251, 251);
+            CardHover = Color.FromArgb(246, 246, 246);
+            CardBorder = Color.FromArgb(229, 229, 229);
+            Input = Color.White;
+            InputBorder = Color.FromArgb(213, 213, 213);
             Text = Color.FromArgb(27, 27, 27);
             Muted = Color.FromArgb(96, 96, 96);
-            Border = Color.FromArgb(208, 208, 208);
-            Accent = Color.FromArgb(31, 136, 61);
-            Good = Color.FromArgb(26, 127, 55);
-            Bad = Color.FromArgb(207, 34, 46);
+            Disabled = Color.FromArgb(160, 160, 160);
+            Accent = Darken(accent, 0.1f);
+            AccentHover = Darken(accent, 0.2f);
+            OnAccent = Color.White;
+            NavSelected = Color.FromArgb(234, 234, 234);
+            NavHover = Color.FromArgb(237, 237, 237);
+            Good = Color.FromArgb(15, 123, 15);
+            Bad = Color.FromArgb(196, 43, 28);
+            Warn = Color.FromArgb(157, 93, 0);
         }
+    }
+
+    private static Color Lighten(Color c, float k) =>
+        Color.FromArgb((int)(c.R + (255 - c.R) * k), (int)(c.G + (255 - c.G) * k), (int)(c.B + (255 - c.B) * k));
+
+    private static Color Darken(Color c, float k) =>
+        Color.FromArgb((int)(c.R * (1 - k)), (int)(c.G * (1 - k)), (int)(c.B * (1 - k)));
+
+    /// <summary>The user's Windows accent color (stored as ABGR in the DWM key).</summary>
+    private static Color? SystemAccent()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM");
+            if (k?.GetValue("AccentColor") is int abgr)
+            {
+                var c = Color.FromArgb(abgr & 0xFF, (abgr >> 8) & 0xFF, (abgr >> 16) & 0xFF);
+                // Ignore near-grey accents: they make buttons look disabled.
+                int max = Math.Max(c.R, Math.Max(c.G, c.B)), min = Math.Min(c.R, Math.Min(c.G, c.B));
+                return max - min < 40 ? null : c;
+            }
+        }
+        catch { /* default */ }
+        return null;
     }
 
     /// <summary>Tests can force a theme for screenshots.</summary>
@@ -77,183 +139,67 @@ internal sealed class Theme
         }
     }
 
+    // ------------------------------------------------------------ DPI
+    [DllImport("user32.dll")] private static extern uint GetDpiForSystem();
+    public static readonly float Scale = SafeDpi() / 96f;
+    private static uint SafeDpi() { try { return GetDpiForSystem(); } catch { return 96; } }
+    public static int S(int px) => (int)Math.Round(px * Scale);
+
+    // ------------------------------------------------------------ window chrome
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
-    /// <summary>Dark title bar on Windows 10 20H1+ / 11.</summary>
-    public void ApplyTitleBar(Form f)
+    /// <summary>Dark title bar, caption color that blends with the window, rounded corners (Windows 11).</summary>
+    public void ApplyWindowChrome(Form f)
     {
-        int v = Dark ? 1 : 0;
-        try { DwmSetWindowAttribute(f.Handle, 20, ref v, sizeof(int)); } catch { /* older Windows */ }
+        try
+        {
+            int dark = Dark ? 1 : 0;
+            DwmSetWindowAttribute(f.Handle, 20, ref dark, sizeof(int));        // DWMWA_USE_IMMERSIVE_DARK_MODE
+            int round = 2;
+            DwmSetWindowAttribute(f.Handle, 33, ref round, sizeof(int));       // DWMWA_WINDOW_CORNER_PREFERENCE
+            int caption = Back.R | (Back.G << 8) | (Back.B << 16);
+            DwmSetWindowAttribute(f.Handle, 35, ref caption, sizeof(int));     // DWMWA_CAPTION_COLOR
+        }
+        catch { /* older Windows */ }
     }
 
-    /// <summary>Colors every control in the tree.</summary>
-    public void Apply(Control root)
+    // ------------------------------------------------------------ drawing helpers
+    public static GraphicsPath Rounded(RectangleF r, float radius)
     {
-        foreach (Control c in root.Controls)
-        {
-            switch (c)
-            {
-                case Button b when b.Tag is "primary":
-                    b.FlatStyle = FlatStyle.Flat;
-                    b.FlatAppearance.BorderSize = 0;
-                    b.BackColor = Accent;
-                    b.ForeColor = AccentText;
-                    break;
-                case Button b when b.Tag is "nav":
-                    break; // styled by the form
-                case Button b:
-                    b.FlatStyle = FlatStyle.Flat;
-                    b.FlatAppearance.BorderColor = Border;
-                    b.BackColor = Surface;
-                    b.ForeColor = Text;
-                    break;
-                case TextBox t:
-                    t.BorderStyle = BorderStyle.FixedSingle;
-                    t.BackColor = Surface;
-                    t.ForeColor = Text;
-                    break;
-                case ComboBox cb:
-                    cb.FlatStyle = FlatStyle.Flat;
-                    cb.BackColor = Surface;
-                    cb.ForeColor = Text;
-                    break;
-                case NumericUpDown n:
-                    n.BorderStyle = BorderStyle.FixedSingle;
-                    n.BackColor = Surface;
-                    n.ForeColor = Text;
-                    break;
-                case ListBox lb:
-                    lb.BorderStyle = BorderStyle.FixedSingle;
-                    lb.BackColor = Surface;
-                    lb.ForeColor = Text;
-                    break;
-                case CheckBox ch:
-                    ch.ForeColor = Text;
-                    if (Dark) ch.FlatStyle = FlatStyle.Flat;
-                    break;
-                case LinkLabel ll:
-                    ll.LinkColor = Accent;
-                    ll.ActiveLinkColor = Accent;
-                    ll.VisitedLinkColor = Accent;
-                    break;
-                case Label l when l.Tag is "muted":
-                    l.ForeColor = Muted;
-                    break;
-                case Label l when l.Tag is "status":
-                    break; // colored when used
-                case Label l:
-                    l.ForeColor = Text;
-                    break;
-            }
-            if (c.HasChildren) Apply(c);
-        }
+        var p = new GraphicsPath();
+        float d = radius * 2;
+        if (d <= 0) { p.AddRectangle(r); return p; }
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
     }
+
+    public static void FillRounded(Graphics g, Color fill, Color border, Rectangle r, int radius)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var rf = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1f, r.Height - 1f);
+        using var path = Rounded(rf, radius);
+        using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+        if (border != Color.Empty)
+            using (var pen = new Pen(border)) g.DrawPath(pen, path);
+    }
+
+    public static Color Blend(Color a, Color b, float t) =>
+        Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
 }
 
-/// <summary>Text box that records a key combination when you press it.</summary>
-internal sealed class HotkeyBox : TextBox
+/// <summary>Segoe Fluent Icons / MDL2 glyphs used in the UI.</summary>
+internal static class Glyph
 {
-    private string _value = "";
-
-    public HotkeyBox()
-    {
-        ReadOnly = true;
-        Cursor = Cursors.Hand;
-        ShortcutsEnabled = false;
-        TextAlign = HorizontalAlignment.Center;
-    }
-
-    public string Value
-    {
-        get => _value;
-        set { _value = value; Text = Hotkey.Pretty(value); }
-    }
-
-    protected override void OnEnter(EventArgs e)
-    {
-        base.OnEnter(e);
-        Text = "Нажмите сочетание…";
-    }
-
-    protected override void OnLeave(EventArgs e)
-    {
-        base.OnLeave(e);
-        Text = Hotkey.Pretty(_value);
-    }
-
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
-    {
-        // Catch every key (including Alt+... and F10) before the form uses it; plain Tab still moves focus.
-        if (!Focused) return base.ProcessCmdKey(ref msg, keyData);
-        if ((keyData & Keys.KeyCode) == Keys.Tab && (keyData & (Keys.Control | Keys.Alt)) == 0)
-            return base.ProcessCmdKey(ref msg, keyData);
-        Record(keyData);
-        return true;
-    }
-
-    private void Record(Keys keyData)
-    {
-        var key = keyData & Keys.KeyCode;
-        bool win = (Native.GetAsyncKeyState(Native.VK_LWIN) & 0x8000) != 0 || (Native.GetAsyncKeyState(Native.VK_RWIN) & 0x8000) != 0;
-        var mods = new System.Collections.Generic.List<string>();
-        if ((keyData & Keys.Control) != 0) mods.Add("ctrl");
-        if ((keyData & Keys.Alt) != 0) mods.Add("alt");
-        if ((keyData & Keys.Shift) != 0) mods.Add("shift");
-        if (win) mods.Add("win");
-
-        if (key is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LWin or Keys.RWin or Keys.None)
-        {
-            Text = mods.Count > 0 ? Hotkey.Pretty(string.Join("+", mods)) + "+…" : "Нажмите сочетание…";
-            return;
-        }
-        var name = KeyName(key);
-        bool isF = key is >= Keys.F1 and <= Keys.F24;
-        if (name == null || (mods.Count == 0 && !isF) || (mods.Count == 1 && mods[0] == "shift" && !isF))
-        {
-            Text = "Нужен Ctrl, Alt или Win + клавиша";
-            return;
-        }
-        mods.Add(name);
-        Value = string.Join("+", mods);
-        Parent?.SelectNextControl(this, true, true, true, true);
-    }
-
-    private static string? KeyName(Keys k)
-    {
-        if (k is >= Keys.A and <= Keys.Z) return ((char)('a' + (k - Keys.A))).ToString();
-        if (k is >= Keys.D0 and <= Keys.D9) return ((char)('0' + (k - Keys.D0))).ToString();
-        if (k is >= Keys.F1 and <= Keys.F24) return "f" + (k - Keys.F1 + 1);
-        return k switch
-        {
-            Keys.Space => "space", Keys.Insert => "insert", Keys.Delete => "delete", Keys.Home => "home",
-            Keys.End => "end", Keys.PageUp => "pageup", Keys.PageDown => "pagedown", Keys.Pause => "pause",
-            Keys.Scroll => "scrolllock", Keys.Oemtilde => "`", Keys.OemMinus => "-", Keys.Oemplus => "=",
-            Keys.OemOpenBrackets => "[", Keys.Oem6 => "]", Keys.Oem5 => "\\", Keys.Oem1 => ";", Keys.Oem7 => "'",
-            Keys.Oemcomma => ",", Keys.OemPeriod => ".", Keys.OemQuestion => "/",
-            _ => null,
-        };
-    }
-}
-
-/// <summary>"Start with Windows" through the HKCU Run key.</summary>
-internal static class Startup
-{
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-
-    public static bool IsEnabled
-    {
-        get
-        {
-            using var k = Registry.CurrentUser.OpenSubKey(RunKey);
-            return k?.GetValue("FixIt") is string s && s.Contains(Environment.ProcessPath ?? "\0", StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    public static void Set(bool on)
-    {
-        using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (on) k.SetValue("FixIt", $"\"{Environment.ProcessPath}\"");
-        else k.DeleteValue("FixIt", false);
-    }
+    public const string Home = "\uE80F", Settings = "\uE713", Keyboard = "\uE765", Robot = "\uE99A",
+        Blocked = "\uE733", Edit = "\uE70F", Info = "\uE946", Globe = "\uE774", Clipboard = "\uE77F",
+        Bell = "\uEA8F", Power = "\uE7E8", Clock = "\uE916", Font = "\uE8D2", Text = "\uE8E9", Add = "\uE710",
+        Delete = "\uE74D", Up = "\uE70E", Down = "\uE70D", Open = "\uE8A7", Folder = "\uE838", Code = "\uE943",
+        Shield = "\uEA18", Lock = "\uE72E", Undo = "\uE7A7", Check = "\uE73E", Error = "\uE783", App = "\uE71D",
+        Key = "\uE8D7", Play = "\uE768", Refresh = "\uE72C", View = "\uE890", Hide = "\uED1A", Heart = "\uEB51",
+        Cursor = "\uE8B0", ChevronRight = "\uE76C", Sparkle = "\uE945";
 }

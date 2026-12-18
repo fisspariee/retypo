@@ -25,7 +25,7 @@ internal static class Screens
                 Theme.Force = dark;
                 using var f = new SettingsForm(cfg)
                 {
-                    NoActivate = true, ShowInTaskbar = false,
+                    NoActivate = true, ShowInTaskbar = false, DisableSave = true,
                     StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000),
                 };
                 f.Show();
@@ -36,6 +36,17 @@ internal static class Screens
                     using var bmp = new Bitmap(f.Width, f.Height);
                     f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
                     var path = Path.Combine(dir, $"{(dark ? "dark" : "light")}_{i}.png");
+                    bmp.Save(path, ImageFormat.Png);
+                    Console.WriteLine(path);
+                }
+                // AI page with the first provider opened in the editor.
+                f.ShowPage(1);
+                f.ExpandProvider(0);
+                Application.DoEvents();
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                    var path = Path.Combine(dir, $"{(dark ? "dark" : "light")}_1_editor.png");
                     bmp.Save(path, ImageFormat.Png);
                     Console.WriteLine(path);
                 }

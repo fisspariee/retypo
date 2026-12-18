@@ -30,8 +30,9 @@ internal sealed class TrayApp : ApplicationContext
         _fixer = new Fixer(cfg, Notify);
 
         _enabledItem = new ToolStripMenuItem("Включено", null, (_, _) => ToggleEnabled()) { Checked = true };
-        var menu = new ContextMenuStrip { Font = Theme.Body };
-        var settingsItem = new ToolStripMenuItem("Настройки…", null, (_, _) => OpenSettings()) { Font = Theme.Bold };
+        var menu = new ContextMenuStrip { Font = Theme.Body, Renderer = new FluentMenuRenderer(Theme.Current()), Padding = new Padding(0, 4, 0, 4) };
+        menu.Opening += (_, _) => menu.Renderer = new FluentMenuRenderer(Theme.Current()); // follow light/dark changes
+        var settingsItem = new ToolStripMenuItem("Настройки…", null, (_, _) => OpenSettings()) { Font = Theme.BodyStrong };
         menu.Items.AddRange(new ToolStripItem[]
         {
             settingsItem,
@@ -94,9 +95,11 @@ internal sealed class TrayApp : ApplicationContext
         _tray.ShowBalloonTip(isError ? 5000 : 1500, "FixIt", message, isError ? ToolTipIcon.Warning : ToolTipIcon.None);
     }
 
-    private void ToggleEnabled()
+    private void ToggleEnabled() => SetEnabled(!_fixer.Enabled);
+
+    private void SetEnabled(bool on)
     {
-        _fixer.Enabled = !_fixer.Enabled;
+        _fixer.Enabled = on;
         _enabledItem.Checked = _fixer.Enabled;
         _tray.Icon = _fixer.Enabled ? _iconOn : _iconOff;
         UpdateTooltip();
@@ -112,16 +115,14 @@ internal sealed class TrayApp : ApplicationContext
         }
         // While the window is open the global hotkeys are off, so they can be recorded in it.
         _hotkeys.UnregisterAll();
-        _settings = new SettingsForm(_fixer.Config, page);
+        // Changes are saved as you make them (like Windows Settings) and applied right away.
+        _settings = new SettingsForm(_fixer.Config, cfg => _fixer.Reconfigure(cfg), () => _fixer.Enabled, SetEnabled, page);
         _settings.FormClosed += (_, _) =>
         {
-            var saved = _settings?.Saved;
             _settings = null;
-            if (saved != null) _fixer.Reconfigure(saved);
             var hkError = RegisterHotkeys();
             UpdateTooltip();
             if (hkError != null) Notify(hkError, true);
-            else if (saved != null) Notify("Настройки сохранены", false);
         };
         _settings.Show();
         _settings.Activate();
@@ -159,27 +160,11 @@ internal sealed class TrayApp : ApplicationContext
         ExitThread();
     }
 
-    /// <summary>Green rounded square with a white "F" (grey when disabled).</summary>
+    /// <summary>The app logo (grey when disabled).</summary>
     private static Icon MakeIcon(bool enabled)
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using var path = new GraphicsPath();
-            const int r = 8;
-            path.AddArc(1, 1, r * 2, r * 2, 180, 90);
-            path.AddArc(31 - r * 2, 1, r * 2, r * 2, 270, 90);
-            path.AddArc(31 - r * 2, 31 - r * 2, r * 2, r * 2, 0, 90);
-            path.AddArc(1, 31 - r * 2, r * 2, r * 2, 90, 90);
-            path.CloseFigure();
-            using var fill = new SolidBrush(enabled ? Color.FromArgb(46, 160, 67) : Color.FromArgb(130, 130, 130));
-            g.FillPath(fill, path);
-            using var font = new Font("Segoe UI", 17, FontStyle.Bold, GraphicsUnit.Pixel);
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("F", font, Brushes.White, new RectangleF(0, 1, 32, 32), sf);
-        }
+        int size = SystemInformation.SmallIconSize.Width * 2 > 32 ? 64 : 32;
+        using var bmp = AppIcon.Render(size, enabled);
         return Icon.FromHandle(bmp.GetHicon());
     }
 }
