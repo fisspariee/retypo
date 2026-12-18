@@ -72,6 +72,9 @@ foreach (var (res, orig, mode, exp) in new[]
     Console.WriteLine($"[{(ok2 ? "OK" : "XX")}] {mode}: {got}" + (ok2 ? "" : $"   (expected: {exp})"));
 }
 
+int ci2 = Array.IndexOf(args, "--icon-concepts");
+if (ci2 >= 0 && ci2 + 1 < args.Length) { IconConcepts.Render(args[ci2 + 1]); return 0; }
+
 int ii = Array.IndexOf(args, "--icon");
 if (ii >= 0 && ii + 1 < args.Length)
 {
