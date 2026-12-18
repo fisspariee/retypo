@@ -1,4 +1,4 @@
-# Publishes a signed release to GitHub.
+﻿# Publishes a signed release to GitHub.
 #   .\release.ps1 -Version 2.4.0 [-Notes "what's new"] [-DryRun]
 # Needs: gh (logged in) and the signing key from .\Retypo.Tests --release-keygen (kept outside the repo).
 param([Parameter(Mandatory)][string]$Version, [string]$Notes = "", [switch]$DryRun)
@@ -7,7 +7,7 @@ Set-Location $PSScriptRoot
 
 $repo = (Select-String -Path Shared\Release.cs -Pattern 'Repo = "([^"]+)"').Matches[0].Groups[1].Value
 $csproj = (Select-String -Path Retypo\Retypo.csproj -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
-if ($csproj -ne $Version) { throw "Retypo.csproj has version $csproj, not $Version: bump <Version> in Retypo\Retypo.csproj and Setup\RetypoSetup.csproj first" }
+if ($csproj -ne $Version) { throw "Retypo.csproj has version $csproj, not ${Version}: bump <Version> in Retypo\Retypo.csproj and Setup\RetypoSetup.csproj first" }
 
 .\build.ps1
 $out = Join-Path $PSScriptRoot "dist\release-$Version"
