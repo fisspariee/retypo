@@ -72,6 +72,11 @@ foreach (var (res, orig, mode, exp) in new[]
     Console.WriteLine($"[{(ok2 ? "OK" : "XX")}] {mode}: {got}" + (ok2 ? "" : $"   (expected: {exp})"));
 }
 
+if (args.Length >= 1 && args[0] == "--release-keygen") return ReleaseTool.KeyGen();
+if (args.Length >= 1 && args[0] == "--release-tests") return ReleaseTool.Tests();
+if (args.Length >= 1 && args[0] == "--update-test") return UpdateTest.Run();
+if (args.Length >= 3 && args[0] == "--release-sign") return ReleaseTool.Sign(args[1], args[2]);
+
 int ci2 = Array.IndexOf(args, "--icon-concepts");
 if (ci2 >= 0 && ci2 + 1 < args.Length) { IconConcepts.Render(args[ci2 + 1]); return 0; }
 

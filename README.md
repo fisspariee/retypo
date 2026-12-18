@@ -4,7 +4,8 @@ Select text (or just finish typing a line), press **Ctrl+Alt+F**, and the text i
 wrong keyboard layout (`ghbdtn` → `привет`, `руддщ` → `hello`), typos, punctuation and capital letters.
 Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts the original back.
 
-Written in C# (.NET 10, WinForms). One small `Retypo.exe` that lives in the tray.
+Written in C# (.NET 10, WinForms). One small `Retypo.exe` that lives in the tray, a 150 KB installer that downloads
+everything it needs, and signed automatic updates.
 
 > ⚠️ **Privacy:** the text you fix is sent to a third-party AI API (Google, Groq or OpenRouter,
 > whichever is configured). Don't use it on passwords, secrets or anything you wouldn't paste into a chatbot.
@@ -12,10 +13,11 @@ Written in C# (.NET 10, WinForms). One small `Retypo.exe` that lives in the tray
 
 ## Quick start
 
-1. Put `Retypo.exe` in its own folder (for example `C:\Tools\Retypo\`) and run it. A green **F** appears in the tray
-   and `config.json` is created next to the exe.
-   The small build needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0);
-   the `-SelfContained` build runs anywhere without it.
+1. Download **RetypoSetup.exe** from the [releases page](https://github.com/fisspariee/retypo-releases/releases/latest)
+   and run it. It downloads the latest Retypo from GitHub and, if missing, the
+   [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) from Microsoft, checks their signatures
+   and installs into **Program Files** (or, if you pick "Только для меня", into your profile without admin rights).
+   The Retypo icon appears in the tray.
 2. Get at least one free API key (2 minutes each, no card needed):
    - **Google Gemini** — https://aistudio.google.com/apikey
    - **Groq** — https://console.groq.com/keys
@@ -26,6 +28,51 @@ Written in C# (.NET 10, WinForms). One small `Retypo.exe` that lives in the tray
 
 Without any key, only the local layout fix runs (no typos/punctuation).
 
+## Installer
+
+`RetypoSetup.exe` targets .NET Framework 4.8, which ships with every Windows 10/11, so it runs on a clean PC.
+Same monochrome look as the app (follows the Windows light/dark setting), in Russian:
+
+1. **Приветствие** — the latest version (from the signed release description) and what will be downloaded.
+2. **Соглашение** — license agreement; "Next" stays off until you accept it.
+3. **Папка** — "for all users" (`C:\Program Files\Retypo`, needs admin, the exe can't be swapped by other programs)
+   or "only for me" (`%LOCALAPPDATA%\Programs\Retypo`, no admin, silent updates), plus a folder picker with a free-space check.
+4. **Параметры** — desktop shortcut, start with Windows, how to update (auto / ask / never).
+5. **Установка** — step-by-step progress; only the Program Files part runs elevated, the per-user part runs as you.
+6. **Готово** — "Run Retypo" checkbox.
+
+It also registers Retypo in *Settings → Apps* (uninstall entry with icon, version and size).
+Uninstalling closes Retypo, removes its files, shortcuts and autostart entry, and optionally your settings and keys.
+Running the installer again updates an existing install in place and keeps your settings.
+
+![Installer](docs/setup-welcome.png)
+
+## Updates
+
+Retypo checks GitHub shortly after start and then every 6 hours (setting on the **О программе** page,
+or `update_mode` in config.json):
+
+- **Автоматически** — downloads and installs by itself. In a per-user install Retypo just restarts;
+  in Program Files Windows asks for admin rights once you click the notification.
+- **Спрашивать** (default) — a notification says a new version is out; you install it from the settings.
+- **Не проверять** — never contacts GitHub; there's a "Check now" button.
+
+### Why updates are safe
+
+- Every release has `retypo-release.txt` (version, size and SHA-256 of each file) and `retypo-release.sig`,
+  an ECDSA P-256 signature made with the developer's private key, which never leaves their PC.
+  The app and the installer carry only the public key and refuse anything that doesn't match,
+  so a hijacked GitHub account or a tampered download can't push a different exe.
+- Only newer versions are accepted (no downgrade attacks), only known file names, HTTPS only, size limits on every download.
+- An elevated update copies the files into the protected folder first and checks them again there
+  before swapping, so nothing can change them between the check and the install.
+- The .NET runtime is checked against the SHA-512 in Microsoft's official release list and its Microsoft Authenticode signature.
+- Settings and API keys live in `%APPDATA%\Retypo` (only your account can read them), never in the install folder.
+- No telemetry: the only network calls are to the AI provider you configured and to GitHub for updates.
+
+The exes are not Authenticode-signed (that needs a paid certificate), so SmartScreen may say "Windows protected your PC"
+the first time: click **More info → Run anyway**.
+
 ## Settings window
 
 Click the tray icon (or tray menu → **Настройки…**). The window is a clean monochrome dashboard:
@@ -33,7 +80,7 @@ soft grey background, white rounded cards, charcoal accents, light/dark theme. T
 Changes are saved and applied as you make them, there is no Save button.
 
 - **Обзор** — fixes today / all time, average time, success rate, a 7- or 30-day bar chart, hotkeys,
-  the most used AI, and a table of recent fixes. Stats live in `stats.json` next to the exe and never contain your text,
+  the most used AI, and a table of recent fixes. Stats live in `stats.json` (in `%APPDATA%\Retypo`) and never contain your text,
   only the time, app name, provider, length and duration.
 - **Основное** — hotkeys (click the box and press a new combination), what to fix, capital letters,
   languages, start with Windows, timeouts.
@@ -41,7 +88,7 @@ Changes are saved and applied as you make them, there is no Save button.
   click a row to paste a key, pick a model from the provider's list, test it with one click.
 - **Исключения** — apps where the hotkey does nothing; pick from running programs.
 - **Проверка** — a box to try the fixer with the current settings.
-- **О программе** — privacy note and links.
+- **О программе** — version, updates (check now, install, auto / ask / never), privacy note and links.
 
 The previous Windows 11 style design is kept in the `design-win11` tag.
 
@@ -63,6 +110,10 @@ The previous Windows 11 style design is kept in the `design-win11` tag.
 
 ## config.json
 
+Lives in `%APPDATA%\Retypo\config.json` for an installed copy. A portable copy keeps it next to the exe:
+just put a `config.json` (or an empty file named `portable`) beside `Retypo.exe`.
+If the file ever gets corrupted, Retypo keeps a copy (`config.broken-….json`) before starting with defaults, so your keys aren't lost.
+
 | Key | Meaning |
 |---|---|
 | `hotkey_fix`, `hotkey_undo` | e.g. `"ctrl+alt+f"`, `"ctrl+shift+f12"`. Works in any keyboard layout. |
@@ -74,6 +125,7 @@ The previous Windows 11 style design is kept in the `design-win11` tag.
 | `capitalization` | `"auto"` = capital letters by the rules, `"keep"` = leave case as typed, `"lower"` = everything lowercase. |
 | `notify_success` | `false` = no "Fixed ✓" popup, only errors. |
 | `restore_clipboard`, `restore_delay_ms` | Put your old clipboard back after pasting. |
+| `update_mode` | `"auto"`, `"ask"` (default) or `"off"`. |
 
 ## Free AI providers (checked December 2026)
 
@@ -96,7 +148,8 @@ Limits change often. `dotnet run --project Retypo.Tests -- --providers` shows wh
 
 - Apps running as administrator don't see Retypo's keystrokes unless Retypo also runs as administrator.
 - Undo works in the same window within 5 minutes: it re-selects the pasted text with Shift+← and pastes the original.
-- In some editors (e.g. VS Code), Ctrl+C with no selection copies the whole line.
+- Code editors (VS Code, Visual Studio, Notepad++, JetBrains) copy the whole line on Ctrl+C with no selection;
+  Retypo detects that and selects the line up to the cursor instead, so the line isn't duplicated.
 
 ## For developers
 
@@ -106,11 +159,25 @@ dotnet run --project Retypo.Tests -- --providers     # ping each provider (uses 
 dotnet run --project Retypo.Tests -- --ai            # full pipeline on all examples
 dotnet run --project Retypo.Tests -- --screens out   # render every settings page (light + dark) to PNG
 dotnet run --project Retypo.Tests -- --icon out      # regenerate app.ico + PNG previews (copy app.ico to Retypo/)
-.\build.ps1                                         # -> dist\Retypo.exe (~4 MB, needs .NET 10 Desktop Runtime)
+dotnet run --project Retypo.Tests -- --release-tests # signature checks (needs the signing key)
+.\build.ps1                                         # -> dist\Retypo.exe (~4 MB) + dist\RetypoSetup.exe (~150 KB)
 .\build.ps1 -SelfContained                          # -> dist\Retypo.exe that runs without .NET installed
 python tools\export_wordlists.py                    # regenerate Retypo\Data\*.tsv.gz (pip install wordfreq)
+dist\RetypoSetup.exe --screens out                  # render every installer page to PNG
 ```
 
-Logs: `retypo.log` next to the exe (errors and stats only, never your text).
+### Publishing a release
+
+```powershell
+dotnet run --project Retypo.Tests -- --release-keygen   # once: makes %USERPROFILE%\.retypo-signing\release-key.json
+.\release.ps1 -Version 2.5.0 -Notes "Что нового"      # build, sign, upload to GitHub
+```
+
+Back up `release-key.json` somewhere safe and never commit it: without it you can't publish updates that
+existing installs will accept, and anyone who has it can. Bump `<Version>` in `Retypo\Retypo.csproj` and
+`Setup\RetypoSetup.csproj` first. For testing, `RETYPO_RELEASES=http://127.0.0.1:PORT` points the app and the installer
+at a local server with the same layout as GitHub releases (files must still be signed).
+
+Logs: `%APPDATA%\Retypo\retypo.log` (errors and stats only, never your text); installer: `%TEMP%\RetypoSetup.log`.
 
 Word lists: [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer, data under CC BY-SA 4.0.

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The installer targets .NET Framework 4.8, which is part of every Windows 10/11, so it runs on a clean PC
+    and can download and install the .NET 10 runtime that Retypo itself needs.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>RetypoSetup</RootNamespace>
+    <AssemblyName>RetypoSetup</AssemblyName>
+    <Version>2.4.0</Version>
+    <Product>Retypo</Product>
+    <Description>Retypo installer</Description>
+    <ApplicationIcon>..\Retypo\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="License.txt" LogicalName="License.txt" />
+  </ItemGroup>
+
+</Project>

@@ -8,24 +8,34 @@ using System.IO;
 namespace Retypo;
 
 /// <summary>
-/// The app logo, drawn in code so the tray, the window and app.ico always match.
-/// A charcoal squircle with the same soft diagonal bands as the dashboard's "ink" cards, and a white
-/// letter R whose stem is a text cursor (I-beam): "re-type".
+/// The app logo (shared by the app and the installer), drawn in code so the tray, the window and app.ico always match.
+/// A charcoal squircle (like the dashboard's "ink" cards) with a white R, its mirror image Я in grey
+/// (the EN/RU layout mix-up the app fixes) and a text cursor between them; underneath, a spell-check
+/// squiggle that straightens into a line (the typo gets fixed). Small sizes keep only R|Я.
 /// </summary>
 internal static class AppIcon
 {
+    private static readonly FontFamily LetterFamily = PickFamily();
+
+    private static FontFamily PickFamily()
+    {
+        foreach (var name in new[] { "Bahnschrift", "Segoe UI" })
+            try { return new FontFamily(name); } catch { /* not installed */ }
+        return FontFamily.GenericSansSerif;
+    }
+
     public static void Draw(Graphics g, RectangleF r, bool enabled)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         float w = r.Width, x0 = r.X, y0 = r.Y;
         PointF P(float fx, float fy) => new(x0 + fx * w, y0 + fy * w);
-        bool small = w < 24;
+        bool small = w < 24, wave = w >= 32;
 
         // Background: ink squircle with soft bands and a thin rim (visible on dark taskbars too).
         var ink = enabled ? Color.FromArgb(30, 30, 30) : Color.FromArgb(120, 120, 120);
         var bg = small ? new RectangleF(x0, y0, w, w) : new RectangleF(x0 + w * 0.02f, y0 + w * 0.02f, w * 0.96f, w * 0.96f);
-        using (var path = Theme.Rounded(bg, w * 0.24f))
+        using (var path = Rounded(bg, w * 0.24f))
         {
             using (var b = new LinearGradientBrush(bg, Lift(ink, 18), ink, LinearGradientMode.Vertical)) g.FillPath(b, path);
             if (!small)
@@ -43,47 +53,56 @@ internal static class AppIcon
             g.DrawPath(rim, path);
         }
 
-        // The R: an I-beam stem with caps, a bowl and a leg.
-        bool wave = w >= 32;                        // typo squiggle under the letter
-        float sw = w * (small ? 0.12f : 0.082f);   // stroke width
-        float dx = 0.03f;                           // optical centring
-        float dy = wave ? -0.045f : 0f;
-        float stemX = 0.37f + dx, top = 0.25f + dy, bottom = 0.73f + dy, bowlY = 0.51f + dy;
-        var white = Color.FromArgb(enabled ? 255 : 235, 255, 255, 255);
-        using var pen = new Pen(white, sw) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        var white = Color.FromArgb(enabled ? 255 : 240, 255, 255, 255);
+        var grey = enabled ? Color.FromArgb(150, 150, 150) : Color.FromArgb(200, 200, 200);
 
-        // cursor caps (the little serifs of an I-beam)
-        float cap = small ? 0.11f : 0.095f;
-        using (var capPen = new Pen(white, sw * 0.72f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        // R and its mirror image, centred on the cursor.
+        float cy = wave ? 0.44f : 0.5f, em = small ? 0.6f : wave ? 0.46f : 0.52f, gap = small ? 0.035f : 0.06f;
+        using (var rPath = new GraphicsPath(FillMode.Winding)) // Bahnschrift is a variable font with overlapping contours
         {
-            g.DrawLine(capPen, P(stemX - cap, top), P(stemX + cap * 0.55f, top));
-            g.DrawLine(capPen, P(stemX - cap, bottom), P(stemX + cap, bottom));
-        }
-        using (var stemPen = new Pen(white, sw)) g.DrawLine(stemPen, P(stemX, top), P(stemX, bottom));
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            rPath.AddString("R", LetterFamily, (int)FontStyle.Bold, em * w, new PointF(0, 0), sf);
+            var b = rPath.GetBounds();
+            using (var m = new Matrix())
+            {
+                // right edge of the R sits just left of the middle line
+                m.Translate(x0 + w * (0.5f - gap) - b.Right, y0 + w * cy - (b.Y + b.Height / 2));
+                rPath.Transform(m);
+            }
+            using var mirror = (GraphicsPath)rPath.Clone();
+            using (var m = new Matrix(-1, 0, 0, 1, 2 * (x0 + w * 0.5f), 0)) mirror.Transform(m);
+            using (var wb = new SolidBrush(white)) g.FillPath(wb, rPath);
+            using (var gb = new SolidBrush(grey)) g.FillPath(gb, mirror);
 
-        // bowl
-        float bowlR = (bowlY - top) / 2;
-        using (var bowl = new GraphicsPath())
-        {
-            bowl.AddLine(P(stemX, top), P(0.53f + dx, top));
-            bowl.AddArc(x0 + (0.53f + dx - bowlR) * w, y0 + top * w, bowlR * 2 * w, bowlR * 2 * w, -90, 180);
-            bowl.AddLine(P(0.53f + dx, bowlY), P(stemX, bowlY));
-            g.DrawPath(pen, bowl);
+            if (!small)
+            {
+                var letters = rPath.GetBounds();
+                using var cursor = new Pen(white, Math.Max(1.2f, w * 0.028f)) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                g.DrawLine(cursor, x0 + w * 0.5f, letters.Top - w * 0.04f, x0 + w * 0.5f, letters.Bottom + w * 0.04f);
+            }
         }
-        // leg
-        g.DrawLine(pen, P(0.50f + dx, bowlY), P(0.68f + dx, bottom));
 
         if (!wave) return;
-        // Grey spell-check squiggle that turns straight: the typo gets fixed.
-        float wy = 0.83f, amp = 0.024f, x1 = 0.27f + dx, xm = 0.52f + dx, x2 = 0.70f + dx;
+        // Squiggle under the R that straightens into a line under the Я.
+        float wy = 0.78f, amp = 0.03f, x1 = 0.2f, xm = 0.5f, x2 = 0.8f;
         var pts = new List<PointF>();
         for (float x = x1; x <= xm + 0.0001f; x += 0.01f)
-            pts.Add(P(x, wy + amp * (float)Math.Sin((x - x1) / 0.0625f * Math.PI)));
-        using (var wpen = new Pen(Color.FromArgb(enabled ? 150 : 200, 255, 255, 255), w * 0.045f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-        {
-            pts.Add(P(x2, pts[^1].Y / w - y0 / w)); // straight part, one stroke so the halves don't overlap
-            g.DrawLines(wpen, pts.ToArray());
-        }
+            pts.Add(P(x, wy - amp * (float)Math.Sin((x - x1) / (xm - x1) * 4 * Math.PI)));
+        pts.Add(P(x2, wy));
+        using var wpen = new Pen(white, w * 0.05f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+        g.DrawLines(wpen, pts.ToArray());
+    }
+
+    private static GraphicsPath Rounded(RectangleF r, float radius)
+    {
+        var p = new GraphicsPath();
+        float d = radius * 2;
+        p.AddArc(r.X, r.Y, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
     }
 
     private static Color Lift(Color c, int d) => Color.FromArgb(Math.Min(255, c.R + d), Math.Min(255, c.G + d), Math.Min(255, c.B + d));

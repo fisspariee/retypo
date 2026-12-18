@@ -17,6 +17,7 @@ internal sealed class Fixer
     public AppConfig Config { get; private set; }
     public Stats Stats { get; } = Stats.Load();
     public bool Enabled { get; set; } = true;
+    public bool Busy => _busy;
 
     public Fixer(AppConfig cfg, Action<string, bool> notify)
     {
@@ -101,6 +102,13 @@ internal sealed class Fixer
         }
 
         var text = await ClipboardHelper.CopySelectionAsync();
+        if (text != null && ClipboardHelper.IsWholeLineCopy(app, text))
+        {
+            // VS Code, Visual Studio, Notepad++ and JetBrains copy the whole line when nothing is selected.
+            // Pasting the fix would then add a second copy of the line, so treat it as "nothing selected".
+            Log.Write("editor copied the whole line: treating as no selection");
+            text = null;
+        }
         if (string.IsNullOrEmpty(text) && Config.SelectLineIfNothingSelected)
         {
             Native.SendChord(Native.VK_SHIFT, Native.VK_HOME); // select from the cursor to the line start
@@ -175,7 +183,8 @@ internal sealed class Fixer
         await Native.WaitModifiersReleasedAsync();
         var saved = ClipboardHelper.Save();
         // The cursor is right after the pasted text: select it back, then paste the original.
-        int n = _last.Fixed.Replace("\r\n", "\n").Length;
+        // Count what the user sees as characters: an emoji is one Shift+Left, not two UTF-16 units.
+        int n = new System.Globalization.StringInfo(_last.Fixed.Replace("\r\n", "\n")).LengthInTextElements;
         Native.SendChord(n, Native.VK_SHIFT, Native.VK_LEFT);
         await Task.Delay(50);
         await PasteAsync(_last.Original, saved);

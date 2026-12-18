@@ -54,6 +54,10 @@ public sealed class AppConfig
     public bool RestoreClipboard { get; set; } = true;
     public int RestoreDelayMs { get; set; } = 400;
     public bool SelectLineIfNothingSelected { get; set; } = true;
+    /// <summary>"auto" = download and install by itself, "ask" = notify and wait, "off" = never check.</summary>
+    public string UpdateMode { get; set; } = UpdateModes.Ask;
+    /// <summary>Version that last ran, to say "updated to X" once.</summary>
+    public string LastVersion { get; set; } = "";
 
     public List<string> ExcludedApps { get; set; } = new()
     {
@@ -92,8 +96,27 @@ public sealed class AppConfig
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string AppDir => AppContext.BaseDirectory;
+    public static string ExeDir { get; } = Environment.GetEnvironmentVariable("RETYPO_EXE_DIR") is { Length: > 0 } d ? d : AppContext.BaseDirectory; // override only for tests
+
+    /// <summary>
+    /// Where config.json, stats.json and the log live. A portable copy (config.json already next to the exe)
+    /// keeps them there; an installed copy uses %APPDATA%\Retypo, because Program Files is read-only for apps
+    /// and the API keys should stay in the user's own profile.
+    /// </summary>
+    public static string AppDir { get; } = PickDataDir();
     public static string ConfigPath => Path.Combine(AppDir, "config.json");
+    public static string UserDataDir =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Retypo");
+
+    private static string PickDataDir()
+    {
+        var env = Environment.GetEnvironmentVariable("RETYPO_DATA");
+        string dir = !string.IsNullOrEmpty(env) ? env
+            : File.Exists(Path.Combine(ExeDir, "config.json")) || File.Exists(Path.Combine(ExeDir, "portable")) ? ExeDir
+            : UserDataDir;
+        try { Directory.CreateDirectory(dir); } catch { /* reported when saving */ }
+        return dir;
+    }
 
     /// <summary>Loads config.json next to the exe, creating it with defaults on first run.</summary>
     public static AppConfig Load(string? path = null)
@@ -112,6 +135,36 @@ public sealed class AppConfig
         return cfg;
     }
 
-    public void Save(string? path = null) =>
-        File.WriteAllText(path ?? ConfigPath, JsonSerializer.Serialize(this, Json));
+    public void Save(string? path = null) => AtomicFile.WriteAllText(path ?? ConfigPath, JsonSerializer.Serialize(this, Json));
+
+    /// <summary>config.json can't be read: keep a copy so the keys in it aren't lost when defaults are saved.</summary>
+    public static string? BackUpBroken()
+    {
+        try
+        {
+            if (!File.Exists(ConfigPath)) return null;
+            var copy = Path.Combine(AppDir, $"config.broken-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+            File.Copy(ConfigPath, copy, true);
+            return copy;
+        }
+        catch (Exception e) { Log.Write("backup of broken config failed: " + e.Message); return null; }
+    }
+}
+
+public static class UpdateModes
+{
+    public const string Auto = "auto", Ask = "ask", Off = "off";
+    public static string Normalize(string? m) => m?.ToLowerInvariant() switch { Auto => Auto, Off => Off, _ => Ask };
+}
+
+/// <summary>Writes to a temp file first, so a crash or full disk never leaves a half-written file.</summary>
+internal static class AtomicFile
+{
+    public static void WriteAllText(string path, string text)
+    {
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, text);
+        if (File.Exists(path)) File.Replace(tmp, path, null);
+        else File.Move(tmp, path);
+    }
 }

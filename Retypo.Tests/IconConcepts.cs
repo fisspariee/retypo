@@ -22,7 +22,7 @@ internal static class IconConcepts
         ("3  Две клавиши", TwoKeys),
         ("4  Волна → линия", Squiggle),
         ("5  Курсор-искра", CursorSpark),
-        ("6  R с волной (сейчас)", (g, s) => Retypo.AppIcon.Draw(g, new RectangleF(0, 0, s, s), true)),
+        ("7  Новая: 1 + 4", (g, s) => Retypo.AppIcon.Draw(g, new RectangleF(0, 0, s, s), true)),
     };
 
     public static void Render(string dir)

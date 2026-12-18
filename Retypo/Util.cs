@@ -115,6 +115,52 @@ internal static class ClipboardHelper
         return true;
     }, false);
 
+    private static readonly string[] JetBrains =
+    {
+        "idea64.exe", "pycharm64.exe", "rider64.exe", "webstorm64.exe", "clion64.exe", "goland64.exe",
+        "phpstorm64.exe", "rubymine64.exe", "datagrip64.exe", "studio64.exe", "fleet.exe",
+    };
+
+    /// <summary>
+    /// True if Ctrl+C copied the whole current line because nothing was selected (code editors do that).
+    /// VS Code marks it with isFromEmptySelection, Visual Studio and Notepad++ (Scintilla) add MSDEVLineSelect.
+    /// </summary>
+    public static bool IsWholeLineCopy(string process, string text) => Retry(() =>
+    {
+        var d = Clipboard.GetDataObject();
+        if (d == null) return false;
+        var formats = d.GetFormats(false);
+        if (formats.Contains("MSDEVLineSelect") || formats.Contains("VisualStudioEditorOperationsLineCutCopyClipboardTag"))
+            return true;
+        foreach (var f in formats)
+        {
+            // VS Code (Electron) keeps its metadata inside Chromium's custom-data format.
+            if (f != "vscode-editor-data" && !f.StartsWith("Chromium Web Custom MIME Data Format", StringComparison.Ordinal)) continue;
+            var raw = ReadFormat(d, f);
+            if (raw.Contains("isFromEmptySelection\":true", StringComparison.Ordinal)) return true;
+        }
+        // JetBrains IDEs: no marker, but a single line ending with a line break.
+        return Array.IndexOf(JetBrains, process.ToLowerInvariant()) >= 0
+               && text.EndsWith('\n') && text.TrimEnd('\r', '\n').IndexOf('\n') < 0;
+    }, false);
+
+    private static string ReadFormat(IDataObject d, string format)
+    {
+        try
+        {
+            var data = d.GetData(format, false);
+            if (data is string s) return s;
+            if (data is MemoryStream ms)
+            {
+                var bytes = ms.ToArray();
+                // Chromium stores UTF-16 strings; VS Code's own format is UTF-8 JSON.
+                return System.Text.Encoding.Unicode.GetString(bytes) + System.Text.Encoding.UTF8.GetString(bytes);
+            }
+        }
+        catch { /* unreadable format */ }
+        return "";
+    }
+
     public static string GetText() => Retry(() => Clipboard.ContainsText() ? Clipboard.GetText() : "", "");
 
     public static void SetText(string text) => Retry(() =>

@@ -7,6 +7,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retypo", "Retypo\Retypo.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retypo.Tests", "Retypo.Tests\Retypo.Tests.csproj", "{414DA36A-82DA-4E34-A311-1BC9F6625492}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Setup", "Setup", "{8234297F-5141-16AD-017A-2883AE030302}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RetypoSetup", "Setup\RetypoSetup.csproj", "{072D3601-802E-4400-A96C-897ED71B8CB2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,8 +45,23 @@ Global
 		{414DA36A-82DA-4E34-A311-1BC9F6625492}.Release|x64.Build.0 = Release|Any CPU
 		{414DA36A-82DA-4E34-A311-1BC9F6625492}.Release|x86.ActiveCfg = Release|Any CPU
 		{414DA36A-82DA-4E34-A311-1BC9F6625492}.Release|x86.Build.0 = Release|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Debug|x64.Build.0 = Debug|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Debug|x86.Build.0 = Debug|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Release|x64.ActiveCfg = Release|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Release|x64.Build.0 = Release|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Release|x86.ActiveCfg = Release|Any CPU
+		{072D3601-802E-4400-A96C-897ED71B8CB2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{072D3601-802E-4400-A96C-897ED71B8CB2} = {8234297F-5141-16AD-017A-2883AE030302}
 	EndGlobalSection
 EndGlobal

@@ -46,7 +46,7 @@ internal sealed class Stats
 
     public void Save(string? path = null)
     {
-        try { File.WriteAllText(path ?? StatsPath, JsonSerializer.Serialize(this, AppConfig.Json)); }
+        try { AtomicFile.WriteAllText(path ?? StatsPath, JsonSerializer.Serialize(this, AppConfig.Json)); }
         catch (Exception e) { Log.Write("stats save failed: " + e.Message); }
     }
 

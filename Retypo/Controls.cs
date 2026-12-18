@@ -268,7 +268,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
 {
     private readonly Theme _t;
     private readonly string? _icon;
-    private readonly string _title;
+    private string _title;
     private string? _description;
     private readonly Control? _right;
     public bool Clickable { get; set; }
@@ -291,6 +291,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
         if (right != null) Controls.Add(right);
     }
 
+    public string Title { get => _title; set { _title = value; Invalidate(); } }
     public string? Description { get => _description; set { _description = value; Parent?.PerformLayout(); Invalidate(); } }
 
     private int TextLeft => _icon != null ? S(70) : S(22);

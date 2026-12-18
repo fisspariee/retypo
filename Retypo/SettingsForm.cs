@@ -26,6 +26,8 @@ internal sealed class SettingsForm : Form
     private readonly Action<bool>? _setEnabled;
     private readonly Action? _quit;
     private readonly Stats _stats;
+    private readonly Updater? _updater;
+    private readonly Action? _installUpdate;
     private readonly Theme _t = Theme.Current();
     private readonly Panel _content = new() { Dock = DockStyle.Fill };
     private readonly List<(NavItem nav, Control page, string title)> _pages = new();
@@ -39,8 +41,11 @@ internal sealed class SettingsForm : Form
     protected override bool ShowWithoutActivation => NoActivate;
 
     public SettingsForm(AppConfig current, Action<AppConfig>? apply = null, Func<bool>? getEnabled = null,
-                        Action<bool>? setEnabled = null, int startPage = 0, Stats? stats = null, Action? quit = null)
+                        Action<bool>? setEnabled = null, int startPage = 0, Stats? stats = null, Action? quit = null,
+                        Updater? updater = null, Action? installUpdate = null)
     {
+        _updater = updater;
+        _installUpdate = installUpdate;
         _cfg = Clone(current);
         _apply = apply;
         _getEnabled = getEnabled;
@@ -912,6 +917,105 @@ internal sealed class SettingsForm : Form
         return p;
     }
 
+    // ================================================================ Updates
+    private void AddUpdates(StackPanel p, string version)
+    {
+        p.Controls.Add(Header("Обновления"));
+        var button = new FluentButton(_t, "Проверить", true, Glyph.Refresh);
+        var status = Card(Glyph.Refresh, "Retypo " + version, null, button);
+
+        var mode = new ComboField(_t, false, S(220));
+        var modes = new[] { (UpdateModes.Auto, "Автоматически"), (UpdateModes.Ask, "Спрашивать"), (UpdateModes.Off, "Не проверять") };
+        foreach (var (_, label) in modes) mode.Items.Add(label);
+        mode.SelectedIndex = Math.Max(0, Array.FindIndex(modes, m => m.Item1 == UpdateModes.Normalize(_cfg.UpdateMode)));
+        string ModeText() => UpdateModes.Normalize(_cfg.UpdateMode) switch
+        {
+            UpdateModes.Auto => Updater.CanInstallSilently
+                ? "Скачиваются и ставятся сами, Retypo просто перезапустится"
+                : "Скачиваются сами; установить — одним нажатием (Windows спросит права администратора)",
+            UpdateModes.Off => "Проверяйте вручную кнопкой выше",
+            _ => "Retypo покажет уведомление, а вы решите, когда обновиться",
+        };
+        var modeCard = Card(Glyph.Settings, "Как обновляться", ModeText(), mode);
+        mode.SelectedIndexChanged += (_, _) =>
+        {
+            _cfg.UpdateMode = modes[mode.SelectedIndex].Item1;
+            modeCard.Description = ModeText();
+            Changed();
+        };
+
+        var notes = Card(Glyph.Open, "Что нового", "Список изменений и все версии на GitHub", null);
+        notes.Clickable = true;
+        notes.Cursor = Cursors.Hand;
+        notes.Click += (_, _) => OpenUrl(Retypo.Updates.ReleaseManifest.ReleasesPage);
+
+        void Refresh()
+        {
+            if (IsDisposed) return;
+            var u = _updater;
+            string title = "Retypo " + version + " — последняя версия", desc, text = "Проверить";
+            bool enabled = u != null;
+            string checkedAt = u?.LastCheck is DateTime t ? $"Проверено в {t:HH:mm}" : "Ещё не проверялось";
+            switch (u?.State ?? Updater.Phase.Idle)
+            {
+                case Updater.Phase.Checking:
+                    desc = "Проверяю GitHub…"; enabled = false; break;
+                case Updater.Phase.Available:
+                    title = $"Доступна версия {u!.Latest!.Version.ToString(3)}";
+                    desc = $"У вас {version}. Обновление подписано разработчиком и проверяется перед установкой";
+                    text = "Скачать и установить"; break;
+                case Updater.Phase.Downloading:
+                    title = $"Скачиваю версию {u!.Latest!.Version.ToString(3)}";
+                    desc = $"{u.Percent}%"; text = "Скачиваю…"; enabled = false; break;
+                case Updater.Phase.Ready:
+                    title = $"Версия {u!.Latest!.Version.ToString(3)} готова к установке";
+                    desc = (u.Error != null ? u.Error + ". " : "") + (Updater.CanInstallSilently
+                        ? "Retypo перезапустится за секунду"
+                        : "Windows спросит права администратора, потому что программа стоит в Program Files");
+                    text = "Установить"; break;
+                case Updater.Phase.Failed:
+                    title = "Не удалось обновиться";
+                    desc = u!.Error ?? "неизвестная ошибка"; break;
+                default:
+                    desc = u == null ? "Проверка обновлений недоступна в этом окне" : checkedAt; break;
+            }
+            status.Title = title;
+            status.Description = desc;
+            button.Text = text;
+            button.Width = button.PreferredWidth();
+            button.Enabled = enabled;
+            status.PerformLayout();
+            status.Invalidate();
+        }
+
+        button.Click += async (_, _) =>
+        {
+            if (_updater == null) return;
+            switch (_updater.State)
+            {
+                case Updater.Phase.Available:
+                    await _updater.DownloadAsync();
+                    if (_updater.State == Updater.Phase.Ready) _installUpdate?.Invoke();
+                    break;
+                case Updater.Phase.Ready:
+                    _installUpdate?.Invoke();
+                    break;
+                default:
+                    await _updater.CheckAsync();
+                    break;
+            }
+        };
+        if (_updater != null)
+        {
+            _updater.Changed += Refresh;
+            FormClosed += (_, _) => _updater.Changed -= Refresh;
+        }
+        Refresh();
+
+        Join(status, modeCard, notes);
+        foreach (var c in new[] { status, modeCard, notes }) p.Controls.Add(c);
+    }
+
     // ================================================================ About
     private Control BuildAbout()
     {
@@ -930,6 +1034,8 @@ internal sealed class SettingsForm : Form
         };
         p.Controls.Add(hero);
 
+        AddUpdates(p, version);
+
         p.Controls.Add(Header("Приватность"));
         var priv = Card(Glyph.Shield, "Текст уходит в выбранную нейросеть",
             "Google, Groq или OpenRouter получают текст, который вы исправляете. Не исправляйте пароли и секреты. " +
@@ -946,8 +1052,8 @@ internal sealed class SettingsForm : Form
             return c;
         }
         var gh = Link(Glyph.Code, "Исходный код", "github.com/fisspariee/retypo", "https://github.com/fisspariee/retypo");
-        var cfg = Link(Glyph.Settings, "Открыть config.json", "Все настройки в одном файле рядом с программой", AppConfig.ConfigPath);
-        var dir = Link(Glyph.Folder, "Открыть папку программы", "Там же журнал retypo.log (без вашего текста)", AppConfig.AppDir);
+        var cfg = Link(Glyph.Settings, "Открыть config.json", "Все настройки и ключи в одном файле", AppConfig.ConfigPath);
+        var dir = Link(Glyph.Folder, "Открыть папку с настройками", "config.json, статистика и журнал retypo.log (без вашего текста)", AppConfig.AppDir);
         Join(gh, cfg, dir);
         foreach (var c in new[] { gh, cfg, dir }) p.Controls.Add(c);
 
