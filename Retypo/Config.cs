@@ -54,6 +54,14 @@ public sealed class AppConfig
     public bool RestoreClipboard { get; set; } = true;
     public int RestoreDelayMs { get; set; } = 400;
     public bool SelectLineIfNothingSelected { get; set; } = true;
+    /// <summary>Hotkey with nothing selected: "all" = the whole text in the field (Ctrl+A), "line" = the line up to the cursor, "none".</summary>
+    public string WhenNothingSelected { get; set; } = NothingSelected.All;
+    /// <summary>Switch the layout of a wrongly typed word right after the space, like Punto Switcher.</summary>
+    public bool LiveLayoutFix { get; set; } = true;
+    /// <summary>Words the user put back with the undo hotkey after an automatic switch: never switched again.</summary>
+    public List<string> LiveIgnoreWords { get; set; } = new();
+    /// <summary>Interface language: "ru", "uk", "en", or "" = like Windows.</summary>
+    public string UiLanguage { get; set; } = "";
     /// <summary>"auto" = download and install by itself, "ask" = notify and wait, "off" = never check.</summary>
     public string UpdateMode { get; set; } = UpdateModes.Ask;
     /// <summary>Version that last ran, to say "updated to X" once.</summary>
@@ -79,9 +87,9 @@ public sealed class AppConfig
                 ExtraBody = new JsonObject { ["reasoning_effort"] = "low" } },
         new() { Name = "OpenRouter Gemma 4 31B (free)", BaseUrl = "https://openrouter.ai/api/v1",
                 Model = "google/gemma-4-31b-it:free", ApiKey = "PASTE_OPENROUTER_KEY_HERE", ExtraBody = new JsonObject() },
-        new() { Name = "OpenRouter auto free router", BaseUrl = "https://openrouter.ai/api/v1",
+        new() { Name = "OpenRouter: любая бесплатная", BaseUrl = "https://openrouter.ai/api/v1",
                 Model = "openrouter/free", ApiKey = "PASTE_OPENROUTER_KEY_HERE", ExtraBody = new JsonObject() },
-        new() { Name = "Gemini Gemma 4 (try it)", Enabled = false,
+        new() { Name = "Gemini Gemma 4 (запасная)", Enabled = false,
                 BaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/",
                 Model = "gemma-4-31b-it", ApiKey = "PASTE_GEMINI_KEY_HERE", ExtraBody = new JsonObject() },
     };
@@ -119,11 +127,15 @@ public sealed class AppConfig
     }
 
     /// <summary>Loads config.json next to the exe, creating it with defaults on first run.</summary>
+    /// <summary>config.json didn't exist yet: this is the first run.</summary>
+    public static bool CreatedNew { get; private set; }
+
     public static AppConfig Load(string? path = null)
     {
         path ??= ConfigPath;
         if (!File.Exists(path))
         {
+            CreatedNew = true;
             var def = new AppConfig();
             def.Save(path);
             return def;
@@ -132,6 +144,16 @@ public sealed class AppConfig
         cfg.Providers ??= new();
         cfg.Languages ??= new() { "ru", "uk", "en" };
         cfg.ExcludedApps ??= new();
+        cfg.LiveIgnoreWords ??= new();
+        cfg.WhenNothingSelected = NothingSelected.Normalize(cfg.WhenNothingSelected);
+        if (!cfg.SelectLineIfNothingSelected && cfg.WhenNothingSelected == NothingSelected.All) cfg.WhenNothingSelected = NothingSelected.None; // old switch was off
+        foreach (var p in cfg.Providers) // English names of the old presets
+            p.Name = p.Name switch
+            {
+                "OpenRouter auto free router" => "OpenRouter: любая бесплатная",
+                "Gemini Gemma 4 (try it)" => "Gemini Gemma 4 (запасная)",
+                _ => p.Name,
+            };
         return cfg;
     }
 
@@ -167,4 +189,10 @@ internal static class AtomicFile
         if (File.Exists(path)) File.Replace(tmp, path, null);
         else File.Move(tmp, path);
     }
+}
+
+internal static class NothingSelected
+{
+    public const string All = "all", Line = "line", None = "none";
+    public static string Normalize(string? v) => v is Line or None ? v : All;
 }

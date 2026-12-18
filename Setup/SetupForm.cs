@@ -1,3 +1,4 @@
+using Retypo;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -28,7 +29,7 @@ internal sealed class SetupForm : Form
     private readonly Panel _sidebar = new Panel();
     private readonly TextLabel _title = new TextLabel("", Th.Title) { Wrap = false };
     private readonly TextLabel _subtitle = new TextLabel("", Th.Body);
-    private readonly Pill _next = new Pill("Далее", true), _back = new Pill("Назад"), _cancel = new Pill("Отмена");
+    private readonly Pill _next = new Pill(L.T("Далее"), true), _back = new Pill(L.T("Назад")), _cancel = new Pill(L.T("Отмена"));
     private readonly CancellationTokenSource _cts = new CancellationTokenSource();
     private readonly InstalledInfo? _installed = Sys.FindInstalled();
     private int _page;
@@ -46,14 +47,18 @@ internal sealed class SetupForm : Form
 
     /// <summary>Exit code for the elevated copy: 0 = installed, 2 = installed and "run" ticked, 1 = failed.</summary>
     public int ResultCode { get; private set; } = 1;
+    /// <summary>Set when the user picked another language: Program opens the wizard again in it.</summary>
+    public string? RestartLanguage { get; private set; }
+    private readonly Pill[] _langPills = new Pill[3];
 
     private int W => ClientSize.Width - S(250) - S(80); // content width
     private int X0 => S(250) + S(40);
 
-    public SetupForm(Mode mode, InstallOptions? options = null)
+    public SetupForm(Mode mode, InstallOptions? options = null, string? lang = null)
     {
         _mode = mode;
         _o = options ?? new InstallOptions();
+        if (lang != null) _o.Lang = lang;
         if (mode == Mode.Install && _installed != null)
         {
             _o.Scope = _installed.Scope;
@@ -66,7 +71,7 @@ internal sealed class SetupForm : Form
             _ => new[] { "Приветствие", "Соглашение", "Папка", "Параметры", "Установка", "Готово" },
         };
 
-        Text = mode switch { Mode.Uninstall => "Удаление Retypo", Mode.Update => "Обновление Retypo", _ => "Установка Retypo" };
+        Text = mode switch { Mode.Uninstall => L.T("Удаление Retypo"), Mode.Update => L.T("Обновление Retypo"), _ => L.T("Установка Retypo") };
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -82,6 +87,28 @@ internal sealed class SetupForm : Form
         _sidebar.Paint += PaintSidebar;
         EnableDoubleBuffer(_sidebar);
         Controls.Add(_sidebar);
+        if (mode == Mode.Install)
+        {
+            // Language of the installer and of Retypo itself: picked on the first page.
+            var langs = new[] { (L.Ru, "RU"), (L.Uk, "UA"), (L.En, "EN") };
+            int lx = S(24);
+            for (int i = 0; i < langs.Length; i++)
+            {
+                var (code, label) = langs[i];
+                var pill = new Pill(label) { Segment = true, Selected = L.Lang == code, Height = S(30) };
+                pill.Width = S(62);
+                pill.Location = new Point(lx, ClientSize.Height - S(116));
+                lx += pill.Width + S(6);
+                pill.Click += (_, _) =>
+                {
+                    if (code == L.Lang) return;
+                    RestartLanguage = code;
+                    Close();
+                };
+                _langPills[i] = pill;
+                _sidebar.Controls.Add(pill);
+            }
+        }
 
         _title.SetBounds(X0, S(30), W, S(44));
         _subtitle.SetBounds(X0, S(76), W, S(40));
@@ -125,6 +152,7 @@ internal sealed class SetupForm : Form
         _page = page;
         for (int i = 0; i < _pages.Length; i++) _pages[i].Visible = i == page;
         _sidebar.Invalidate();
+        foreach (var lp in _langPills) if (lp != null) lp.Visible = page == 0;
         UpdateTexts();
         UpdateButtons();
     }
@@ -137,20 +165,20 @@ internal sealed class SetupForm : Form
         var name = _steps[_page];
         (string t, string s) = (_mode, name) switch
         {
-            (_, "Приветствие") => (_installed != null ? "Обновление Retypo" : "Установка Retypo",
-                                   "Retypo исправляет неправильную раскладку, опечатки и пунктуацию по горячей клавише."),
-            (_, "Соглашение") => ("Лицензионное соглашение", "Прочитайте условия использования программы."),
-            (_, "Папка") => ("Куда установить", "Для всех пользователей — надёжнее; только для себя — без прав администратора."),
-            (_, "Параметры") => ("Параметры", "Это можно изменить позже в настройках Retypo."),
-            (Mode.Update, "Обновление") => ("Обновляю Retypo", "Это займёт несколько секунд, настройки и ключи сохранятся."),
-            (_, "Установка") => ("Устанавливаю", "Скачиваю и проверяю файлы. Не закрывайте окно."),
-            (_, "Подтверждение") => ("Удаление Retypo", "Программа будет удалена с этого компьютера."),
-            (_, "Удаление") => ("Удаляю", "Это займёт пару секунд."),
+            (_, "Приветствие") => (_installed != null ? L.T("Обновление Retypo") : L.T("Установка Retypo"),
+                                   L.T("Retypo исправляет неправильную раскладку, опечатки и пунктуацию по горячей клавише.")),
+            (_, "Соглашение") => (L.T("Лицензионное соглашение"), L.T("Прочитайте условия использования программы.")),
+            (_, "Папка") => (L.T("Куда установить"), L.T("Для всех пользователей — надёжнее; только для себя — без прав администратора.")),
+            (_, "Параметры") => (L.T("Параметры"), L.T("Это можно изменить позже в настройках Retypo.")),
+            (Mode.Update, "Обновление") => (L.T("Обновляю Retypo"), L.T("Это займёт несколько секунд, настройки и ключи сохранятся.")),
+            (_, "Установка") => (L.T("Устанавливаю"), L.T("Скачиваю и проверяю файлы. Не закрывайте окно.")),
+            (_, "Подтверждение") => (L.T("Удаление Retypo"), L.T("Программа будет удалена с этого компьютера.")),
+            (_, "Удаление") => (L.T("Удаляю"), L.T("Это займёт пару секунд.")),
             _ => ("", ""),
         };
         if (IsDonePage)
         {
-            t = _failed ? "Что-то пошло не так" : _mode switch { Mode.Uninstall => "Retypo удалён", Mode.Update => "Готово", _ => "Готово" };
+            t = _failed ? L.T("Что-то пошло не так") : _mode switch { Mode.Uninstall => L.T("Retypo удалён"), Mode.Update => L.T("Готово"), _ => L.T("Готово") };
             s = "";
         }
         _title.Text = t;
@@ -168,21 +196,21 @@ internal sealed class SetupForm : Form
         _next.Glyph = null;
         _next.Text = _steps[_page] switch
         {
-            "Параметры" => "Установить",
-            "Подтверждение" => "Удалить",
-            _ => IsDonePage ? (_failed && _mode != Mode.Uninstall ? "Повторить" : "Готово") : "Далее",
+            "Параметры" => L.T("Установить"),
+            "Подтверждение" => L.T("Удалить"),
+            _ => IsDonePage ? (_failed && _mode != Mode.Uninstall ? L.T("Повторить") : L.T("Готово")) : L.T("Далее"),
         };
         if (_steps[_page] == "Параметры" && NeedsElevation()) _next.Glyph = Th.GShield;
         _next.Enabled = CanGoNext();
         _next.FitWidth();
-        _cancel.Text = IsProgressPage ? "Отмена" : (_failed ? "Закрыть" : "Отмена");
+        _cancel.Text = IsProgressPage ? L.T("Отмена") : (_failed ? L.T("Закрыть") : L.T("Отмена"));
         _cancel.FitWidth();
 
         int x = right;
         if (_next.Visible) { _next.Left = x - _next.Width; x = _next.Left - gap; }
         if (_back.Visible) { _back.Left = x - _back.Width; x = _back.Left - gap; }
         if (_cancel.Visible) { _cancel.Left = x - _cancel.Width; }
-        if (IsDonePage && _failed && _mode != Mode.Uninstall) { _cancel.Visible = true; _cancel.Text = "Закрыть"; _cancel.FitWidth(); _cancel.Left = _next.Left - gap - _cancel.Width; }
+        if (IsDonePage && _failed && _mode != Mode.Uninstall) { _cancel.Visible = true; _cancel.Text = L.T("Закрыть"); _cancel.FitWidth(); _cancel.Left = _next.Left - gap - _cancel.Width; }
     }
 
     private bool CanGoNext() => _steps[_page] switch
@@ -271,8 +299,8 @@ internal sealed class SetupForm : Form
             Go(page);
             for (int i = 0; i < _stepList.Height / S(44); i++)
                 _stepList.Set(i, i < 2 ? StepList.State.Done : i == 2 ? StepList.State.Running : StepList.State.Waiting,
-                    i == 0 ? "версия 2.4.0, подпись разработчика верна" : i == 1 ? "уже установлен" : i == 2 ? "2,6 МБ из 4,1 МБ" : null);
-            if (_mode == Mode.Install) _stepList.Set(1, StepList.State.Skipped, "уже установлен");
+                    i == 0 ? L.T("версия 2.4.0, подпись разработчика верна") : i == 1 ? L.T("уже установлен") : i == 2 ? L.T("2,6 МБ из 4,1 МБ") : null);
+            if (_mode == Mode.Install) _stepList.Set(1, StepList.State.Skipped, L.T("уже установлен"));
             _bar.Value = 62;
             _busy = true;
             UpdateButtons();
@@ -282,11 +310,11 @@ internal sealed class SetupForm : Form
         {
             _failed = failed;
             _doneText = failed
-                ? "Установка не завершена: нет связи с сервером.\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки."
+                ? L.T("Установка не завершена: нет связи с сервером.\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.")
                 : _mode == Mode.Uninstall
-                    ? "Retypo удалён с этого компьютера. Ваши настройки остались в " + Sys.UserDataDir + " — при повторной установке всё вернётся.\r\n\r\nСпасибо, что пользовались!"
-                    : $"Retypo 2.4.0 установлен в {_o.Dir}.\r\n\r\nЗначок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. " +
-                      "При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.";
+                    ? L.T("Retypo удалён с этого компьютера. Ваши настройки остались в ") + Sys.UserDataDir + L.T(" — при повторной установке всё вернётся.\r\n\r\nСпасибо, что пользовались!")
+                    : L.F("Retypo 2.4.0 установлен в {0}.\r\n\r\nЗначок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. ", _o.Dir) +
+                      L.T("При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.");
             ShowDone();
             return;
         }
@@ -315,7 +343,7 @@ internal sealed class SetupForm : Form
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
         Retypo.AppIcon.Draw(g, new Rectangle(S(22), S(26), S(36), S(36)), true);
         TextRenderer.DrawText(g, "Retypo", Th.Logo, new Point(S(66), S(20)), T.Text);
-        TextRenderer.DrawText(g, _mode switch { Mode.Uninstall => "Удаление", Mode.Update => "Обновление", _ => "Установщик" },
+        TextRenderer.DrawText(g, _mode switch { Mode.Uninstall => L.T("Удаление"), Mode.Update => L.T("Обновление"), _ => L.T("Установщик") },
             Th.Caption, new Point(S(68), S(52)), T.Muted);
 
         int y = S(110), row = S(46);
@@ -330,12 +358,12 @@ internal sealed class SetupForm : Form
             using (var b = new SolidBrush(fill)) g.FillEllipse(b, circle);
             if (done) TextRenderer.DrawText(g, Th.GCheck, Th.IconSmall, circle, T.OnAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             else TextRenderer.DrawText(g, (i + 1).ToString(), Th.Caption, circle, current ? T.OnAccent : T.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(g, _steps[i], current ? Th.BodyStrong : Th.Nav, new Rectangle(circle.Right + S(12), r.Y, r.Width - c - S(30), r.Height),
+            TextRenderer.DrawText(g, L.T(_steps[i]), current ? Th.BodyStrong : Th.Nav, new Rectangle(circle.Right + S(12), r.Y, r.Width - c - S(30), r.Height),
                 current || done ? T.Text : T.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
         var ver = typeof(SetupForm).Assembly.GetName().Version;
-        TextRenderer.DrawText(g, $"Установщик {ver?.ToString(3)}", Th.Caption, new Point(S(24), _sidebar.Height - S(52)), T.Muted);
+        TextRenderer.DrawText(g, L.F("Установщик {0}", ver?.ToString(3)), Th.Caption, new Point(S(24), _sidebar.Height - S(52)), T.Muted);
         TextRenderer.DrawText(g, "github.com/" + ReleaseManifest.Repo.Split('/')[0], Th.Caption, new Point(S(24), _sidebar.Height - S(32)), T.Muted);
     }
 
@@ -357,8 +385,8 @@ internal sealed class SetupForm : Form
             var g = e.Graphics;
             Retypo.AppIcon.Draw(g, new Rectangle(S(28), S(35), S(80), S(80)), true);
             TextRenderer.DrawText(g, "Retypo", Th.Big, new Point(S(128), S(36)), T.InkText);
-            TextRenderer.DrawText(g, "ghbdtn → привет · опечатки · запятые", Th.Body, new Point(S(131), S(82)), T.InkMuted);
-            string badge = _release != null ? "Версия " + _release.Version.ToString(3) : _error != null ? "Нет связи" : "Проверяю версию…";
+            TextRenderer.DrawText(g, L.T("ghbdtn → привет · опечатки · запятые"), Th.Body, new Point(S(131), S(82)), T.InkMuted);
+            string badge = _release != null ? L.T("Версия ") + _release.Version.ToString(3) : _error != null ? L.T("Нет связи") : L.T("Проверяю версию…");
             var size = TextRenderer.MeasureText(badge, Th.Caption);
             var br = new Rectangle(_hero.Width - size.Width - S(52), S(28), size.Width + S(26), S(30));
             Th.Fill(g, br, br.Height / 2f, T.Pill);
@@ -371,7 +399,7 @@ internal sealed class SetupForm : Form
         p.Controls.Add(_welcomeInfo);
         FillWelcome();
 
-        _retry = new Pill("Повторить") { Glyph = Th.GRefresh, Visible = false };
+        _retry = new Pill(L.T("Повторить")) { Glyph = Th.GRefresh, Visible = false };
         _retry.FitWidth();
         _retry.Location = new Point(W - _retry.Width - S(20), S(166) + S(220) - _retry.Height - S(18));
         _retry.Click += async (_, _) => { _retry.Visible = false; await LoadReleaseAsync(); };
@@ -384,13 +412,13 @@ internal sealed class SetupForm : Form
     {
         _welcomeInfo.Rows.Clear();
         if (_installed != null)
-            _welcomeInfo.Rows.Add((Th.GRefresh, $"Retypo {_installed.Version} уже установлен", "Обновлю его до последней версии. Настройки и ключи сохранятся"));
-        _welcomeInfo.Rows.Add((Th.GDownload, "Скачаю последнюю версию с GitHub",
-            _error != null ? "Не удалось: " + _error : "Около 4 МБ. Файлы подписаны разработчиком, подпись проверяется перед установкой"));
+            _welcomeInfo.Rows.Add((Th.GRefresh, L.F("Retypo {0} уже установлен", _installed.Version), L.T("Обновлю его до последней версии. Настройки и ключи сохранятся")));
+        _welcomeInfo.Rows.Add((Th.GDownload, L.T("Скачаю последнюю версию с GitHub"),
+            _error != null ? L.T("Не удалось: ") + _error : L.T("Около 4 МБ. Файлы подписаны разработчиком, подпись проверяется перед установкой")));
         _welcomeInfo.Rows.Add((Th.GCheck, ".NET 10 Desktop Runtime",
-            _runtimeInstalled ? "Уже установлен на этом компьютере" : "Нужен для работы Retypo. Скачаю с сайта Microsoft (около 55 МБ) и проверю подпись"));
+            _runtimeInstalled ? L.T("Уже установлен на этом компьютере") : L.T("Нужен для работы Retypo. Скачаю с сайта Microsoft (около 55 МБ) и проверю подпись")));
         if (_installed == null)
-            _welcomeInfo.Rows.Add((Th.GLock, "Без рекламы и телеметрии", "Текст уходит только в нейросеть, которую вы выберете в настройках"));
+            _welcomeInfo.Rows.Add((Th.GLock, L.T("Без рекламы и телеметрии"), L.T("Текст уходит только в нейросеть, которую вы выберете в настройках")));
         _welcomeInfo.ErrorRow = _error != null ? (_installed != null ? 1 : 0) : -1;
         _welcomeInfo.Invalidate();
     }
@@ -435,7 +463,7 @@ internal sealed class SetupForm : Form
         card.Controls.Add(box);
         p.Controls.Add(card);
 
-        _accept = new CheckRow("Я принимаю условия лицензионного соглашения", false);
+        _accept = new CheckRow(L.T("Я принимаю условия лицензионного соглашения"), false);
         _accept.SetBounds(S(4), S(346), W - S(8), S(34));
         _accept.CheckedChanged += (_, _) => UpdateButtons();
         p.Controls.Add(_accept);
@@ -444,7 +472,8 @@ internal sealed class SetupForm : Form
 
     private static string ReadLicense()
     {
-        using (var s = typeof(SetupForm).Assembly.GetManifestResourceStream("License.txt"))
+        var asm = typeof(SetupForm).Assembly;
+        using (var s = asm.GetManifestResourceStream(L.Lang == L.Ru ? "License.txt" : $"License.{L.Lang}.txt") ?? asm.GetManifestResourceStream("License.txt"))
         using (var r = new StreamReader(s!, System.Text.Encoding.UTF8))
             return r.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n");
     }
@@ -458,8 +487,8 @@ internal sealed class SetupForm : Form
     private Panel FolderPage()
     {
         var p = NewPage();
-        _machine = new ChoiceCard(Th.GShield, "Для всех пользователей", "Program Files. Нужны права администратора, зато программу никто не подменит");
-        _user = new ChoiceCard(Th.GPerson, "Только для меня", "Папка в вашем профиле. Без прав администратора, обновления ставятся тихо");
+        _machine = new ChoiceCard(Th.GShield, L.T("Для всех пользователей"), L.T("Program Files. Нужны права администратора, зато программу никто не подменит"));
+        _user = new ChoiceCard(Th.GPerson, L.T("Только для меня"), L.T("Папка в вашем профиле. Без прав администратора, обновления ставятся тихо"));
         _machine.SetBounds(0, 0, W, S(76));
         _user.SetBounds(0, S(86), W, S(76));
         _machine.IsSelected = _o.Scope == Scope.Machine;
@@ -480,10 +509,10 @@ internal sealed class SetupForm : Form
 
         var card = new CardBox();
         card.SetBounds(0, S(178), W, S(150));
-        var label = new TextLabel("Папка установки", Th.BodyStrong);
+        var label = new TextLabel(L.T("Папка установки"), Th.BodyStrong);
         label.SetBounds(S(22), S(18), W - S(44), S(24));
         _dirField = new Field();
-        var browse = new Pill("Обзор…");
+        var browse = new Pill(L.T("Обзор…"));
         _dirField.SetBounds(S(22), S(50), W - S(44) - browse.Width - S(10), S(40));
         browse.Location = new Point(W - S(22) - browse.Width, S(51));
         _dirField.Box.Text = _o.Dir;
@@ -502,7 +531,7 @@ internal sealed class SetupForm : Form
 
     private void Browse()
     {
-        using (var d = new FolderBrowserDialog { Description = "Выберите папку для Retypo", ShowNewFolderButton = true })
+        using (var d = new FolderBrowserDialog { Description = L.T("Выберите папку для Retypo"), ShowNewFolderButton = true })
         {
             try { d.SelectedPath = Directory.Exists(_o.Dir) ? _o.Dir : Path.GetDirectoryName(_o.Dir) ?? ""; } catch { }
             if (d.ShowDialog(this) != DialogResult.OK) return;
@@ -518,7 +547,7 @@ internal sealed class SetupForm : Form
         if (_dirNote == null) return;
         _dirError = Sys.CheckDir(_o.Dir);
         if (_dirError == null && _o.Scope == Scope.User && !Sys.IsUnderUserProfile(_o.Dir) && !CanWriteSomewhere(_o.Dir))
-            _dirError = "Для установки «только для меня» выберите папку, куда можно писать без прав администратора";
+            _dirError = L.T("Для установки «только для меня» выберите папку, куда можно писать без прав администратора");
         if (_dirError != null)
         {
             _dirNote.Text = _dirError;
@@ -527,17 +556,17 @@ internal sealed class SetupForm : Form
         else
         {
             long free = Sys.FreeSpace(_o.Dir);
-            string need = _runtimeInstalled ? "Нужно около 5 МБ" : "Нужно около 5 МБ и ещё 200 МБ для .NET";
+            string need = _runtimeInstalled ? L.T("Нужно около 5 МБ") : L.T("Нужно около 5 МБ и ещё 200 МБ для .NET");
             string drive = Path.GetPathRoot(_o.Dir)?.TrimEnd('\\') ?? "";
-            _dirNote.Text = need + (free > 0 ? $". Свободно на диске {drive} {FormatGb(free)}" : "") +
-                            (_installed != null && string.Equals(_installed.Dir, _o.Dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ? ". Retypo уже установлен здесь" : "");
+            _dirNote.Text = need + (free > 0 ? L.F(". Свободно на диске {0} {1}", drive, FormatGb(free)) : "") +
+                            (_installed != null && string.Equals(_installed.Dir, _o.Dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ? L.T(". Retypo уже установлен здесь") : "");
             _dirNote.Color = T.Muted;
         }
         _dirNote.Invalidate();
         UpdateButtons();
     }
 
-    private static string FormatGb(long b) => b > 1L << 30 ? (b / (double)(1L << 30)).ToString("0") + " ГБ" : Sys.Mb(b);
+    private static string FormatGb(long b) => b > 1L << 30 ? (b / (double)(1L << 30)).ToString("0") + L.T(" ГБ") : Sys.Mb(b);
 
     private static bool CanWriteSomewhere(string dir)
     {
@@ -562,8 +591,8 @@ internal sealed class SetupForm : Form
         var p = NewPage();
         var card = new CardBox();
         card.SetBounds(0, 0, W, S(160));
-        var desktop = new CheckRow("Ярлык на рабочем столе", _o.Desktop);
-        var autostart = new CheckRow("Запускать вместе с Windows", _o.Autostart, "Retypo тихо сидит в трее и ждёт горячую клавишу Ctrl+Alt+F");
+        var desktop = new CheckRow(L.T("Ярлык на рабочем столе"), _o.Desktop);
+        var autostart = new CheckRow(L.T("Запускать вместе с Windows"), _o.Autostart, L.T("Retypo тихо сидит в трее и ждёт горячую клавишу Ctrl+Alt+F"));
         desktop.SetBounds(S(22), S(20), W - S(44), S(34));
         autostart.SetBounds(S(22), S(70), W - S(44), S(56));
         desktop.CheckedChanged += (_, _) => _o.Desktop = desktop.Checked;
@@ -574,10 +603,10 @@ internal sealed class SetupForm : Form
 
         var upd = new CardBox();
         upd.SetBounds(0, S(176), W, S(150));
-        var head = new TextLabel("Обновления", Th.BodyStrong);
+        var head = new TextLabel(L.T("Обновления"), Th.BodyStrong);
         head.SetBounds(S(22), S(18), W, S(24));
         upd.Controls.Add(head);
-        var modes = new[] { ("auto", "Автоматически"), ("ask", "Спрашивать"), ("off", "Не проверять") };
+        var modes = new[] { ("auto", L.T("Автоматически")), ("ask", L.T("Спрашивать")), ("off", L.T("Не проверять")) };
         var pills = new Pill[modes.Length];
         int x = S(22);
         for (int i = 0; i < modes.Length; i++)
@@ -608,10 +637,10 @@ internal sealed class SetupForm : Form
         _updateNote.Text = _o.UpdateMode switch
         {
             "auto" => _o.Scope == Scope.User
-                ? "Новые версии скачиваются и ставятся сами, Retypo просто перезапустится."
-                : "Новые версии скачиваются сами; установка — в одно нажатие (Windows спросит права администратора).",
-            "off" => "Retypo не будет обращаться к GitHub. Проверить можно вручную в настройках.",
-            _ => "Retypo покажет уведомление о новой версии, а вы решите, когда обновиться.",
+                ? L.T("Новые версии скачиваются и ставятся сами, Retypo просто перезапустится.")
+                : L.T("Новые версии скачиваются сами; установка — в одно нажатие (Windows спросит права администратора)."),
+            "off" => L.T("Retypo не будет обращаться к GitHub. Проверить можно вручную в настройках."),
+            _ => L.T("Retypo покажет уведомление о новой версии, а вы решите, когда обновиться."),
         };
         _updateNote.Invalidate();
     }
@@ -662,15 +691,15 @@ internal sealed class SetupForm : Form
         try
         {
             await Task.Run(() => engine.InstallAsync(_o, _mode == Mode.Install, _cts.Token));
-            _doneText = $"Retypo {engine.InstalledVersion} установлен в {_o.Dir}.\r\n\r\n" +
-                        "Значок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. " +
-                        "При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.";
+            _doneText = L.F("Retypo {0} установлен в {1}.\r\n\r\n", engine.InstalledVersion, _o.Dir) +
+                        L.T("Значок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. ") +
+                        L.T("При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.");
         }
         catch (Exception e)
         {
             _failed = true;
-            _doneText = (e is OperationCanceledException && _cts.IsCancellationRequested ? "Установка отменена." : "Установка не завершена: " + Engine.Friendly(e) + ".") +
-                        "\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.";
+            _doneText = (e is OperationCanceledException && _cts.IsCancellationRequested ? L.T("Установка отменена.") : L.T("Установка не завершена: ") + Engine.Friendly(e) + ".") +
+                        L.T("\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.");
         }
         _busy = false;
         ShowDone();
@@ -686,7 +715,7 @@ internal sealed class SetupForm : Form
         try { child = Process.Start(psi)!; }
         catch (Win32Exception e) when (e.NativeErrorCode == 1223)
         {
-            MessageBox.Show(this, "Для установки в Program Files нужны права администратора.\r\n\r\nМожно выбрать «Только для меня» — тогда права не нужны.",
+            MessageBox.Show(this, L.T("Для установки в Program Files нужны права администратора.\r\n\r\nМожно выбрать «Только для меня» — тогда права не нужны."),
                 "Retypo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -709,13 +738,13 @@ internal sealed class SetupForm : Form
         try
         {
             await MakeEngine().UninstallAsync(UninstallDir, UninstallScope, _removeData?.Checked == true);
-            _doneText = "Retypo удалён с этого компьютера." + (_removeData?.Checked == true ? " Настройки и ключи тоже удалены." :
-                " Ваши настройки остались в " + Sys.UserDataDir + " — при повторной установке всё вернётся.") + "\r\n\r\nСпасибо, что пользовались!";
+            _doneText = L.T("Retypo удалён с этого компьютера.") + (_removeData?.Checked == true ? L.T(" Настройки и ключи тоже удалены.") :
+                L.T(" Ваши настройки остались в ") + Sys.UserDataDir + L.T(" — при повторной установке всё вернётся.")) + L.T("\r\n\r\nСпасибо, что пользовались!");
         }
         catch (Exception e)
         {
             _failed = true;
-            _doneText = "Удаление не завершено: " + Engine.Friendly(e) + ".";
+            _doneText = L.T("Удаление не завершено: ") + Engine.Friendly(e) + ".";
         }
         _busy = false;
         ShowDone();
@@ -729,7 +758,7 @@ internal sealed class SetupForm : Form
         try
         {
             await engine.ApplyUpdateAsync(UpdateDir, UpdatePid);
-            _doneText = $"Retypo обновлён до версии {engine.InstalledVersion} и снова работает в трее.";
+            _doneText = L.F("Retypo обновлён до версии {0} и снова работает в трее.", engine.InstalledVersion);
             _busy = false;
             ShowDone();
             var t = new System.Windows.Forms.Timer { Interval = 2500 };
@@ -740,7 +769,7 @@ internal sealed class SetupForm : Form
         catch (Exception e)
         {
             _failed = true;
-            _doneText = "Обновление не установлено: " + Engine.Friendly(e) + ". Retypo продолжает работать в прежней версии.";
+            _doneText = L.T("Обновление не установлено: ") + Engine.Friendly(e) + L.T(". Retypo продолжает работать в прежней версии.");
         }
         _busy = false;
         ShowDone();
@@ -778,11 +807,11 @@ internal sealed class SetupForm : Form
 
         if (_mode is Mode.Install or Mode.ElevatedInstall)
         {
-            _runCheck = new CheckRow("Запустить Retypo", true);
+            _runCheck = new CheckRow(L.T("Запустить Retypo"), true);
             _runCheck.SetBounds(S(110), S(240), W - S(140), S(34));
             card.Controls.Add(_runCheck);
         }
-        _logButton = new Pill("Открыть журнал") { Visible = false };
+        _logButton = new Pill(L.T("Открыть журнал")) { Visible = false };
         _logButton.Location = new Point(S(110), S(250));
         _logButton.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Path}\"")); } catch { } };
         card.Controls.Add(_logButton);
@@ -820,27 +849,27 @@ internal sealed class SetupForm : Form
         icon.Paint += (_, e) => Retypo.AppIcon.Draw(e.Graphics, new Rectangle(0, 0, S(64), S(64)), true);
         card.Controls.Add(icon);
         var ver = _installed?.Version is { Length: > 0 } v ? " " + v : "";
-        var text = new TextLabel($"Удалить Retypo{ver}?", Th.Subtitle);
+        var text = new TextLabel(L.F("Удалить Retypo{0}?", ver), Th.Subtitle);
         text.SetBounds(S(110), S(30), W - S(140), S(30));
         var dir = new TextLabel(UninstallDirText(), Th.Caption, T.Muted);
         dir.SetBounds(S(110), S(64), W - S(140), S(36));
         card.Controls.Add(text);
         card.Controls.Add(dir);
-        _removeData = new CheckRow("Удалить также мои настройки, ключи нейросетей и статистику", false,
-            "Папка " + Sys.UserDataDir + ". Если оставить, при повторной установке всё вернётся");
+        _removeData = new CheckRow(L.T("Удалить также мои настройки, ключи нейросетей и статистику"), false,
+            L.T("Папка ") + Sys.UserDataDir + L.T(". Если оставить, при повторной установке всё вернётся"));
         _removeData.SetBounds(S(110), S(130), W - S(140), S(70));
         card.Controls.Add(_removeData);
         p.Controls.Add(card);
         return p;
     }
 
-    private string UninstallDirText() => "Папка: " + (UninstallDir.Length > 0 ? UninstallDir : _installed?.Dir ?? "");
+    private string UninstallDirText() => L.T("Папка: ") + (UninstallDir.Length > 0 ? UninstallDir : _installed?.Dir ?? "");
 
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
         if (_mode == Mode.Uninstall) foreach (Control c in _pages[0].Controls) foreach (Control l in c.Controls)
-            if (l is TextLabel t && t.Text.StartsWith("Папка: ", StringComparison.Ordinal)) t.Text = UninstallDirText();
+            if (l is TextLabel t && t.Text.StartsWith(L.T("Папка: "), StringComparison.Ordinal)) t.Text = UninstallDirText();
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

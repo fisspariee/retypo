@@ -1,0 +1,376 @@
+# ru	uk	en (C# escapes)
+Нет ни одной нейросети с ключом: добавьте ключ в настройках	Немає жодної нейромережі з ключем: додайте ключ у налаштуваннях	No AI service has a key: add one in the settings
+{0}: лимит запросов, пропускаю	{0}: ліміт запитів, пропускаю	{0}: rate limit, skipping
+вышло общее время ожидания	вийшов загальний час очікування	ran out of total waiting time
+пустой ответ	порожня відповідь	empty answer
+ответ намного длиннее текста (модель начала болтать)	відповідь набагато довша за текст (модель почала базікати)	answer is much longer than the text (the model started chatting)
+не ответила вовремя	не відповіла вчасно	didn't answer in time
+Нажмите сочетание…	Натисніть поєднання…	Press a shortcut…
+Нужен Ctrl, Alt или Win + клавиша	Потрібен Ctrl, Alt або Win + клавіша	Needs Ctrl, Alt or Win + a key
+Последние исправления	Останні виправлення	Recent fixes
+Когда	Коли	When
+Программа	Програма	App
+Нейросеть	Нейромережа	AI
+Символов	Символів	Characters
+Время	Час	Time
+Статус	Статус	Status
+сегодня, 	сьогодні, 	today, 
+вчера, 	учора, 	yesterday, 
+Пока пусто. Выделите текст в любой программе и нажмите горячую клавишу.	Поки порожньо. Виділіть текст у будь-якій програмі й натисніть гарячу клавішу.	Nothing yet. Select text in any app and press the hotkey.
+только раскладка	лише розкладка	layout only
+{0:0.0} с	{0:0.0} с	{0:0.0} s
+{0} мс	{0} мс	{0} ms
+Готово	Готово	Done
+Без ошибок	Без помилок	No mistakes
+Ошибка	Помилка	Error
+Ошибка: 	Помилка: 	Error: 
+В полях для паролей Retypo не работает	У полях для паролів Retypo не працює	Retypo doesn't work in password fields
+Слишком много текста ({0} символов). Выделите нужный кусок и нажмите ещё раз	Забагато тексту ({0} символів). Виділіть потрібний шматок і натисніть ще раз	Too much text ({0} characters). Select the part you need and press again
+Нечего исправлять: текст не выделен	Нічого виправляти: текст не виділено	Nothing to fix: no text selected
+только раскладка, нет ключа нейросети	лише розкладка, немає ключа нейромережі	layout only, no AI key
+Не исправлено: 	Не виправлено: 	Not fixed: 
+Вы переключили окно, поэтому текст не тронут	Ви перемкнули вікно, тому текст не змінено	You switched windows, so the text was left alone
+Ошибок нет ✓	Помилок немає ✓	No mistakes ✓
+только	лише	layout only
+Исправлено ✓ ({0})	Виправлено ✓ ({0})	Fixed ✓ ({0})
+Нечего возвращать	Нічого повертати	Nothing to undo
+Вернуть можно только в том же окне и в течение 5 минут	Повернути можна лише в тому самому вікні й протягом 5 хвилин	Undo works only in the same window within 5 minutes
+Вернул исходный текст	Повернув початковий текст	Original text restored
+Retypo уже запущен: его значок в трее, возле часов.	Retypo вже запущено: його значок у треї, біля годинника.	Retypo is already running: its icon is in the tray, next to the clock.
+Retypo — настройки	Retypo — налаштування	Retypo — settings
+Обзор	Огляд	Overview
+Основное	Основне	General
+Нейросети	Нейромережі	AI services
+Исключения	Винятки	Exclusions
+Проверка	Перевірка	Try it
+О программе	Про програму	About
+Не удалось сохранить настройки: 	Не вдалося зберегти налаштування: 	Couldn't save the settings: 
+Проверьте Retypo	Перевірте Retypo	Try Retypo
+Вставьте текст с ошибками и посмотрите результат	Вставте текст із помилками й подивіться результат	Paste text with mistakes and see the result
+Попробовать	Спробувати	Try it
+Справка	Довідка	Help
+Выйти из Retypo	Вийти з Retypo	Quit Retypo
+Горячие клавиши	Гарячі клавіші	Hotkeys
+Исправить текст	Виправити текст	Fix text
+Исправляет выделенный текст, а если ничего не выделено — весь текст в поле	Виправляє виділений текст, а якщо нічого не виділено — весь текст у полі	Fixes the selected text, or the whole text in the field if nothing is selected
+Вернуть как было	Повернути як було	Undo
+Отменяет последнее исправление, в том числе смену раскладки при наборе	Скасовує останнє виправлення, зокрема зміну розкладки під час набору	Undoes the last fix, including a layout switch while typing
+Это сочетание уже занято другой командой Retypo	Це поєднання вже зайняте іншою командою Retypo	This shortcut is already used by another Retypo command
+Что исправлять	Що виправляти	What to fix
+Исправлять раскладку при наборе	Виправляти розкладку під час набору	Fix the layout while typing
+Как Punto Switcher: слово, набранное не в той раскладке, меняется после пробела, и раскладка переключается. Не то слово — сразу нажмите «Вернуть как было»	Як Punto Switcher: слово, набране не в тій розкладці, змінюється після пробілу, і розкладка перемикається. Не те слово — одразу натисніть «Повернути як було»	Like Punto Switcher: a word typed in the wrong layout is changed after the space and the layout is switched. Wrong word? Press Undo right away
+Неправильная раскладка по горячей клавише	Неправильна розкладка за гарячою клавішею	Wrong layout with the hotkey
+ghbdtn → привет, руддщ → hello. Работает без интернета	ghbdtn → привет, руддщ → hello. Працює без інтернету	ghbdtn → привет, руддщ → hello. Works offline
+Опечатки и пунктуация	Помилки й пунктуація	Typos and punctuation
+Запятые, точки, опечатки — через нейросеть	Коми, крапки, помилки — через нейромережу	Commas, periods, typos — through an AI service
+По правилам	За правилами	By the rules
+Как я написал	Як я написав	As I typed
+Всё строчными	Усе малими	All lowercase
+Заглавные буквы	Великі літери	Capital letters
+По правилам — «Привет, как дела?». Как я написал — регистр не трогается. Или всё строчными	За правилами — «Привіт, як справи?». Як я написав — регістр не змінюється. Або все малими	By the rules — “Hi, how are you?”. As I typed — case isn't touched. Or all lowercase
+Русский	Русский	Русский
+Українська	Українська	Українська
+Языки	Мови	Languages
+Какие языки распознавать и исправлять	Які мови розпізнавати й виправляти	Which languages to recognize and fix
+Поведение	Поведінка	Behavior
+Весь текст в поле	Весь текст у полі	Whole text in the field
+Строку до курсора	Рядок до курсора	Line up to the cursor
+Ничего не делать	Нічого не робити	Do nothing
+Если ничего не выделено	Якщо нічого не виділено	If nothing is selected
+Что исправлять по горячей клавише	Що виправляти за гарячою клавішею	What the hotkey fixes
+Восстанавливать буфер обмена	Відновлювати буфер обміну	Restore the clipboard
+После вставки вернуть то, что было скопировано раньше	Після вставлення повернути те, що було скопійовано раніше	After pasting, put back what was copied before
+Уведомление «Исправлено»	Сповіщення «Виправлено»	“Fixed” notification
+Ошибки показываются всегда	Помилки показуються завжди	Errors are always shown
+Запускать вместе с Windows	Запускати разом із Windows	Start with Windows
+{0} сек	{0} с	{0} s
+Сколько ждать нейросеть	Скільки чекати нейромережу	How long to wait for the AI
+Потом пробуется следующая из списка	Потім пробується наступна зі списку	Then the next one in the list is tried
+Исправлено сегодня	Виправлено сьогодні	Fixed today
+чем вчера	ніж учора	than yesterday
+первые за два дня	перші за два дні	first in two days
+пока ни одного	поки жодного	none yet
+За всё время	За весь час	All time
+{0} символов	{0} символів	{0} characters
+Среднее время	Середній час	Average time
+по последним 50	за останніми 50	over the last 50
+из последних 100	з останніх 100	of the last 100
+Исправления	Виправлення	Fixes
+7 дней	7 днів	7 days
+30 дней	30 днів	30 days
+Исправить	Виправити	Fix
+Главная нейросеть	Головна нейромережа	Main AI service
+пока нет данных	поки немає даних	no data yet
+Google Gemini — бесплатно	Google Gemini — безкоштовно	Google Gemini — free
+Groq — бесплатно, очень быстро	Groq — безкоштовно, дуже швидко	Groq — free, very fast
+OpenRouter — бесплатные модели	OpenRouter — безкоштовні моделі	OpenRouter — free models
+Другой OpenAI-совместимый API	Інший OpenAI-сумісний API	Another OpenAI-compatible API
+Мой провайдер	Мій провайдер	My provider
+Нейросети пробуются сверху вниз: если первая не ответила или упёрлась в лимит, берётся следующая. 	Нейромережі пробуються згори вниз: якщо перша не відповіла або вперлася в ліміт, береться наступна. 	AI services are tried from top to bottom: if the first doesn't answer or hits its limit, the next one is used. 
+Нажмите на строку, чтобы изменить ключ или модель. Ключи хранятся только у вас в config.json.	Натисніть на рядок, щоб змінити ключ або модель. Ключі зберігаються лише у вас у config.json.	Click a row to change its key or model. Keys are stored only on your PC, in config.json.
+Добавить нейросеть	Додати нейромережу	Add AI service
+вставьте ключ сюда	вставте ключ сюди	paste the key here
+{\"reasoning_effort\": \"low\"} — можно пусто	{\"reasoning_effort\": \"low\"} — можна порожньо	{\"reasoning_effort\": \"low\"} — can be empty
+Название	Назва	Name
+Модель	Модель	Model
+API-ключ	API-ключ	API key
+Адрес API (base_url)	Адреса API (base_url)	API address (base_url)
+Доп. параметры запроса (JSON)	Дод. параметри запиту (JSON)	Extra request fields (JSON)
+Проверить	Перевірити	Check
+Показать / скрыть ключ	Показати / сховати ключ	Show / hide key
+Получить ключ	Отримати ключ	Get a key
+Выше — пробовать раньше	Вище — пробувати раніше	Up — try earlier
+Ниже — пробовать позже	Нижче — пробувати пізніше	Down — try later
+Удалить	Видалити	Delete
+Удалить «{0}»?	Видалити «{0}»?	Delete “{0}”?
+Сначала вставьте API-ключ.	Спочатку вставте API-ключ.	Paste the API key first.
+Проверяю…	Перевіряю…	Checking…
+✓ Работает, ответ за {0:0.0} с:  «{1}»	✓ Працює, відповідь за {0:0.0} с:  «{1}»	✓ Works, answered in {0:0.0} s:  “{1}”
+Для списка моделей нужен API-ключ.	Для списку моделей потрібен API-ключ.	The model list needs an API key.
+Загружаю список моделей…	Завантажую список моделей…	Loading the model list…
+Моделей: {0}. Выберите в списке или впишите название.	Моделей: {0}. Виберіть у списку або впишіть назву.	Models: {0}. Pick one from the list or type a name.
+✗ Не удалось получить список моделей: 	✗ Не вдалося отримати список моделей: 	✗ Couldn't get the model list: 
+В этих программах горячая клавиша ничего не делает: игры, терминалы, менеджеры паролей. 	У цих програмах Retypo нічого не робить: ігри, термінали, менеджери паролів. 	Retypo does nothing in these apps: games, terminals, password managers. 
+Поля для паролей Retypo пропускает везде сам.	Поля для паролів Retypo пропускає скрізь сам.	Password fields are skipped everywhere anyway.
+выберите или впишите имя	виберіть або впишіть ім'я	pick or type a name
+Добавить	Додати	Add
+Добавить программу	Додати програму	Add an app
+Выберите из запущенных или впишите имя, например game.exe	Виберіть із запущених або впишіть ім'я, наприклад game.exe	Pick a running app or type its name, e.g. game.exe
+Сейчас исключены	Зараз виключені	Excluded now
+Убрать из исключений	Прибрати з винятків	Remove from exclusions
+Напишите что-нибудь с ошибками и нажмите «Исправить». Используются текущие настройки.	Напишіть щось із помилками й натисніть «Виправити». Використовуються поточні налаштування.	Type something with mistakes and press “Fix”. The current settings are used.
+Текст с ошибками	Текст із помилками	Text with mistakes
+Результат	Результат	Result
+Исправляю…	Виправляю…	Fixing…
+только раскладка — нет ключа нейросети	лише розкладка — немає ключа нейромережі	layout only — no AI key
+✓  {0} · {1:0.0} с	✓  {0} · {1:0.0} с	✓  {0} · {1:0.0} s
+Обновления	Оновлення	Updates
+Автоматически	Автоматично	Automatically
+Спрашивать	Питати	Ask
+Не проверять	Не перевіряти	Don't check
+Скачиваются и ставятся сами, Retypo просто перезапустится	Завантажуються й ставляться самі, Retypo просто перезапуститься	Downloaded and installed by themselves, Retypo just restarts
+Скачиваются сами; установить — одним нажатием (Windows спросит права администратора)	Завантажуються самі; встановити — одним натисканням (Windows запитає права адміністратора)	Downloaded by themselves; install with one click (Windows asks for admin rights)
+Проверяйте вручную кнопкой выше	Перевіряйте вручну кнопкою вище	Check by hand with the button above
+Retypo покажет уведомление, а вы решите, когда обновиться	Retypo покаже сповіщення, а ви вирішите, коли оновитися	Retypo shows a notification and you decide when to update
+Как обновляться	Як оновлюватися	How to update
+Что нового	Що нового	What's new
+Список изменений и все версии на GitHub	Список змін і всі версії на GitHub	Changelog and all versions on GitHub
+ — последняя версия	 — остання версія	 is the latest version
+Проверено в {0:HH:mm}	Перевірено о {0:HH:mm}	Checked at {0:HH:mm}
+Ещё не проверялось	Ще не перевірялося	Not checked yet
+Проверяю GitHub…	Перевіряю GitHub…	Checking GitHub…
+Доступна версия {0}	Доступна версія {0}	Version {0} is available
+У вас {0}. Обновление подписано разработчиком и проверяется перед установкой	У вас {0}. Оновлення підписане розробником і перевіряється перед встановленням	You have {0}. The update is signed by the developer and checked before installing
+Скачать и установить	Завантажити й встановити	Download and install
+Скачиваю версию {0}	Завантажую версію {0}	Downloading version {0}
+Скачиваю…	Завантажую…	Downloading…
+Версия {0} готова к установке	Версія {0} готова до встановлення	Version {0} is ready to install
+Retypo перезапустится за секунду	Retypo перезапуститься за секунду	Retypo will restart in a second
+Windows спросит права администратора, потому что программа стоит в Program Files	Windows запитає права адміністратора, бо програма стоїть у Program Files	Windows will ask for admin rights because the app is in Program Files
+Установить	Встановити	Install
+Не удалось обновиться	Не вдалося оновитися	Couldn't update
+неизвестная ошибка	невідома помилка	unknown error
+Проверка обновлений недоступна в этом окне	Перевірка оновлень недоступна в цьому вікні	Update check isn't available in this window
+Версия 	Версія 	Version 
+Исправляет раскладку, опечатки и пунктуацию в русском, украинском и английском тексте по горячей клавише.	Виправляє розкладку, помилки й пунктуацію в російському, українському й англійському тексті за гарячою клавішею.	Fixes the keyboard layout, typos and punctuation in Russian, Ukrainian and English text with a hotkey.
+Приватность	Приватність	Privacy
+Текст уходит в выбранную нейросеть	Текст іде до вибраної нейромережі	Text goes to the AI service you chose
+Google, Groq или OpenRouter получают текст, который вы исправляете. Не исправляйте пароли и секреты. 	Google, Groq або OpenRouter отримують текст, який ви виправляєте. Не виправляйте паролі й секрети. 	Google, Groq or OpenRouter receive the text you fix. Don't fix passwords or secrets. 
+Бесплатные тарифы могут использовать запросы для обучения моделей. Исправление раскладки работает локально.	Безкоштовні тарифи можуть використовувати запити для навчання моделей. Виправлення розкладки працює локально.	Free tiers may use requests to train models. The layout fix works locally.
+Ссылки	Посилання	Links
+Исходный код	Вихідний код	Source code
+Открыть config.json	Відкрити config.json	Open config.json
+Все настройки и ключи в одном файле	Усі налаштування й ключі в одному файлі	All settings and keys in one file
+Открыть папку с настройками	Відкрити теку з налаштуваннями	Open the settings folder
+config.json, статистика и журнал retypo.log (без вашего текста)	config.json, статистика й журнал retypo.log (без вашого тексту)	config.json, statistics and the retypo.log journal (without your text)
+Благодарности	Подяки	Credits
+Частотные словари для исправления раскладки — Robyn Speer, CC BY-SA 4.0	Частотні словники для виправлення розкладки — Robyn Speer, CC BY-SA 4.0	Word frequency lists for the layout fix — Robyn Speer, CC BY-SA 4.0
+(без названия)	(без назви)	(no name)
+модель не указана	модель не вказана	no model set
+Нет ключа	Немає ключа	No key
+Работает	Працює	Works
+Ключ есть	Ключ є	Has key
+Включён · {0}	Увімкнено · {0}	On · {0}
+Выключен	Вимкнено	Off
+ (копия сохранена: {0})	 (копію збережено: {0})	 (copy saved: {0})
+Включено	Увімкнено	Enabled
+Настройки…	Налаштування…	Settings…
+Перечитать config.json	Перечитати config.json	Reload config.json
+Выход	Вихід	Quit
+Ошибка в config.json: 	Помилка в config.json: 	Error in config.json: 
+Retypo обновлён до версии {0} ✓	Retypo оновлено до версії {0} ✓	Retypo updated to version {0} ✓
+Нужен бесплатный ключ нейросети — открываю настройки. Раскладка уже исправляется.	Потрібен безкоштовний ключ нейромережі — відкриваю налаштування. Розкладка вже виправляється.	A free AI key is needed — opening the settings. The layout is already being fixed.
+Работаю. Раскладка исправляется при наборе, {0} исправит весь текст	Працюю. Розкладка виправляється під час набору, {0} виправить весь текст	Running. The layout is fixed as you type, {0} fixes the whole text
+Работаю. Выделите текст и нажмите {0}	Працюю. Виділіть текст і натисніть {0}	Running. Select text and press {0}
+Доступна новая версия Retypo {0}. Нажмите, чтобы обновить	Доступна нова версія Retypo {0}. Натисніть, щоб оновити	New Retypo version {0} is available. Click to update
+Обновление {0} скачано. Нажмите, чтобы установить	Оновлення {0} завантажено. Натисніть, щоб встановити	Update {0} is downloaded. Click to install
+Обновление не установлено: 	Оновлення не встановлено: 	Update not installed: 
+{0} уже занято другой программой	{0} вже зайняте іншою програмою	{0} is already used by another app
+Горячая клавиша: 	Гаряча клавіша: 	Hotkey: 
+Retypo (выключен)	Retypo (вимкнено)	Retypo (off)
+Настройки перечитаны, нейросетей с ключом: {0}	Налаштування перечитано, нейромереж із ключем: {0}	Settings reloaded, AI services with a key: {0}
+: неверный размер на сервере	: неправильний розмір на сервері	: wrong size on the server
+: файл больше ожидаемого	: файл більший, ніж очікувалося	: file is larger than expected
+это не более новая версия	це не новіша версія	this isn't a newer version
+нет RetypoSetup.exe рядом с программой — скачайте установщик заново	немає RetypoSetup.exe поруч із програмою — завантажте інсталятор знову	RetypoSetup.exe is missing next to the app — download the installer again
+Установка отменена	Встановлення скасовано	Installation cancelled
+разрешены только HTTPS-ссылки	дозволені лише HTTPS-посилання	only HTTPS links are allowed
+ответ слишком большой	відповідь завелика	answer is too large
+нет связи с GitHub	немає зв'язку з GitHub	can't reach GitHub
+нет доступа к папке программы	немає доступу до теки програми	no access to the app folder
+Последняя версия Retypo	Остання версія Retypo	Latest Retypo version
+Скачиваю Retypo	Завантажую Retypo	Downloading Retypo
+Устанавливаю в папку	Встановлюю в теку	Installing into the folder
+Ярлыки и меню «Пуск»	Ярлики й меню «Пуск»	Shortcuts and Start menu
+Закрываю Retypo	Закриваю Retypo	Closing Retypo
+Удаляю файлы программы	Видаляю файли програми	Deleting the app files
+Удаляю ярлыки и записи Windows	Видаляю ярлики й записи Windows	Removing shortcuts and Windows entries
+Удаляю настройки и ключи	Видаляю налаштування й ключі	Deleting settings and keys
+Проверяю подпись обновления	Перевіряю підпис оновлення	Checking the update signature
+Заменяю файлы	Замінюю файли	Replacing files
+Запускаю новую версию	Запускаю нову версію	Starting the new version
+версия {0}, подпись разработчика верна	версія {0}, підпис розробника правильний	version {0}, developer signature is valid
+проверяю…	перевіряю…	checking…
+уже установлен	вже встановлено	already installed
+{0} из {1}	{0} з {1}	{0} of {1}
+{0}, контрольные суммы совпали	{0}, контрольні суми збіглися	{0}, checksums match
+Исправляет раскладку, опечатки и пунктуацию	Виправляє розкладку, помилки й пунктуацію	Fixes layout, typos and punctuation
+скачиваю {0} из {1}	завантажую {0} з {1}	downloading {0} of {1}
+скачиваю {0}	завантажую {0}	downloading {0}
+проверяю подпись Microsoft…	перевіряю підпис Microsoft…	checking the Microsoft signature…
+устанавливаю {0}…	встановлюю {0}…	installing {0}…
+Установка .NET отменена — без него Retypo не запустится	Встановлення .NET скасовано — без нього Retypo не запуститься	.NET installation cancelled — Retypo won't start without it
+установщик .NET завершился с кодом {0}	інсталятор .NET завершився з кодом {0}	.NET installer exited with code {0}
+.NET не появился после установки	.NET не з'явився після встановлення	.NET didn't appear after installing
+установлен {0}	встановлено {0}	installed {0}
+ (Windows попросит перезагрузку позже)	 (Windows попросить перезавантаження пізніше)	 (Windows will ask for a restart later)
+RetypoSetup.exe запущен не из папки Retypo	RetypoSetup.exe запущено не з теки Retypo	RetypoSetup.exe isn't running from the Retypo folder
+версия {0} не новее установленной {1}	версія {0} не новіша за встановлену {1}	version {0} isn't newer than the installed {1}
+нет скачанного Retypo.exe	немає завантаженого Retypo.exe	no downloaded Retypo.exe
+оставлены в 	залишені в 	kept in 
+Установка	Встановлення	Installation
+отменено	скасовано	cancelled
+релиз не найден на GitHub	реліз не знайдено на GitHub	release not found on GitHub
+нет связи с сервером	немає зв'язку із сервером	can't reach the server
+нет доступа к папке — нужны права администратора	немає доступу до теки — потрібні права адміністратора	no access to the folder — admin rights are needed
+файл занят другой программой	файл зайнятий іншою програмою	the file is in use by another app
+размер файла на сервере не совпадает	розмір файлу на сервері не збігається	file size on the server doesn't match
+файл слишком большой	файл завеликий	file is too large
+файл больше ожидаемого	файл більший, ніж очікувалося	file is larger than expected
+не нашёл .NET Desktop Runtime в списке Microsoft	не знайшов .NET Desktop Runtime у списку Microsoft	couldn't find .NET Desktop Runtime in Microsoft's list
+неожиданный адрес загрузки .NET: 	неочікувана адреса завантаження .NET: 	unexpected .NET download address: 
+нет контрольной суммы .NET	немає контрольної суми .NET	no .NET checksum
+.NET: контрольная сумма не совпадает	.NET: контрольна сума не збігається	.NET: checksum doesn't match
+у установщика .NET нет действительной цифровой подписи	в інсталятора .NET немає дійсного цифрового підпису	the .NET installer has no valid digital signature
+установщик .NET подписан не Microsoft: 	інсталятор .NET підписаний не Microsoft: 	the .NET installer isn't signed by Microsoft: 
+Ошибка установщика: 	Помилка інсталятора: 	Installer error: 
+\r\n\r\nЖурнал: 	\r\n\r\nЖурнал: 	\r\n\r\nLog: 
+Далее	Далі	Next
+Назад	Назад	Back
+Отмена	Скасувати	Cancel
+Подтверждение	Підтвердження	Confirm
+Удаление	Видалення	Removal
+Обновление	Оновлення	Update
+Приветствие	Вітання	Welcome
+Соглашение	Угода	Agreement
+Папка	Тека	Folder
+Параметры	Параметри	Options
+Удаление Retypo	Видалення Retypo	Uninstall Retypo
+Обновление Retypo	Оновлення Retypo	Updating Retypo
+Установка Retypo	Встановлення Retypo	Install Retypo
+Retypo исправляет неправильную раскладку, опечатки и пунктуацию по горячей клавише.	Retypo виправляє неправильну розкладку, помилки й пунктуацію за гарячою клавішею.	Retypo fixes the wrong keyboard layout, typos and punctuation with a hotkey.
+Лицензионное соглашение	Ліцензійна угода	License agreement
+Прочитайте условия использования программы.	Прочитайте умови використання програми.	Please read the terms of use.
+Куда установить	Куди встановити	Where to install
+Для всех пользователей — надёжнее; только для себя — без прав администратора.	Для всіх користувачів — надійніше; лише для себе — без прав адміністратора.	For all users is safer; just for me needs no admin rights.
+Это можно изменить позже в настройках Retypo.	Це можна змінити пізніше в налаштуваннях Retypo.	You can change this later in Retypo's settings.
+Обновляю Retypo	Оновлюю Retypo	Updating Retypo
+Это займёт несколько секунд, настройки и ключи сохранятся.	Це займе кілька секунд, налаштування й ключі збережуться.	This takes a few seconds, settings and keys are kept.
+Устанавливаю	Встановлюю	Installing
+Скачиваю и проверяю файлы. Не закрывайте окно.	Завантажую й перевіряю файли. Не закривайте вікно.	Downloading and checking files. Don't close the window.
+Программа будет удалена с этого компьютера.	Програму буде видалено з цього комп'ютера.	The app will be removed from this PC.
+Удаляю	Видаляю	Removing
+Это займёт пару секунд.	Це займе пару секунд.	This takes a couple of seconds.
+Что-то пошло не так	Щось пішло не так	Something went wrong
+Retypo удалён	Retypo видалено	Retypo removed
+Повторить	Повторити	Retry
+Закрыть	Закрити	Close
+версия 2.4.0, подпись разработчика верна	версія 2.4.0, підпис розробника правильний	version 2.4.0, developer signature is valid
+2,6 МБ из 4,1 МБ	2,6 МБ з 4,1 МБ	2.6 MB of 4.1 MB
+Установка не завершена: нет связи с сервером.\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.	Встановлення не завершено: немає зв'язку із сервером.\r\n\r\nНічого важливого не змінено. Можна спробувати ще раз. Подробиці — у журналі встановлення.	Installation not finished: can't reach the server.\r\n\r\nNothing important was changed. You can try again. Details are in the setup log.
+Retypo удалён с этого компьютера. Ваши настройки остались в 	Retypo видалено з цього комп'ютера. Ваші налаштування залишилися в 	Retypo was removed from this PC. Your settings stayed in 
+ — при повторной установке всё вернётся.\r\n\r\nСпасибо, что пользовались!	 — під час повторного встановлення все повернеться.\r\n\r\nДякуємо, що користувалися!	 — everything comes back if you install again.\r\n\r\nThanks for using it!
+Retypo 2.4.0 установлен в {0}.\r\n\r\nЗначок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. 	Retypo 2.4.0 встановлено в {0}.\r\n\r\nЗначок з'явиться в треї біля годинника. Виділіть текст (або просто допишіть рядок) і натисніть Ctrl+Alt+F. 	Retypo 2.4.0 is installed in {0}.\r\n\r\nIts icon appears in the tray next to the clock. Select text (or just finish a line) and press Ctrl+Alt+F. 
+При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.	Під час першого запуску Retypo сам відкриє налаштування, щоб ви додали безкоштовний ключ нейромережі.	On first start Retypo opens its settings so you can add a free AI key.
+Установщик	Інсталятор	Setup
+Установщик {0}	Інсталятор {0}	Setup {0}
+ghbdtn → привет · опечатки · запятые	ghbdtn → привет · помилки · коми	ghbdtn → привет · typos · commas
+Нет связи	Немає зв'язку	No connection
+Проверяю версию…	Перевіряю версію…	Checking the version…
+Retypo {0} уже установлен	Retypo {0} вже встановлено	Retypo {0} is already installed
+Обновлю его до последней версии. Настройки и ключи сохранятся	Оновлю його до останньої версії. Налаштування й ключі збережуться	I'll update it to the latest version. Settings and keys are kept
+Скачаю последнюю версию с GitHub	Завантажу останню версію з GitHub	I'll download the latest version from GitHub
+Не удалось: 	Не вдалося: 	Failed: 
+Около 4 МБ. Файлы подписаны разработчиком, подпись проверяется перед установкой	Близько 4 МБ. Файли підписані розробником, підпис перевіряється перед встановленням	About 4 MB. Files are signed by the developer, the signature is checked before installing
+Уже установлен на этом компьютере	Уже встановлено на цьому комп'ютері	Already installed on this PC
+Нужен для работы Retypo. Скачаю с сайта Microsoft (около 55 МБ) и проверю подпись	Потрібен для роботи Retypo. Завантажу із сайту Microsoft (близько 55 МБ) і перевірю підпис	Needed by Retypo. I'll download it from Microsoft (about 55 MB) and check its signature
+Без рекламы и телеметрии	Без реклами й телеметрії	No ads, no telemetry
+Текст уходит только в нейросеть, которую вы выберете в настройках	Текст іде лише до нейромережі, яку ви виберете в налаштуваннях	Text goes only to the AI service you pick in the settings
+Я принимаю условия лицензионного соглашения	Я приймаю умови ліцензійної угоди	I accept the license agreement
+Для всех пользователей	Для всіх користувачів	For all users
+Program Files. Нужны права администратора, зато программу никто не подменит	Program Files. Потрібні права адміністратора, зате програму ніхто не підмінить	Program Files. Needs admin rights, but nothing can swap the app
+Только для меня	Лише для мене	Just for me
+Папка в вашем профиле. Без прав администратора, обновления ставятся тихо	Тека у вашому профілі. Без прав адміністратора, оновлення ставляться тихо	A folder in your profile. No admin rights, updates install silently
+Папка установки	Тека встановлення	Install folder
+Обзор…	Огляд…	Browse…
+Выберите папку для Retypo	Виберіть теку для Retypo	Choose a folder for Retypo
+Для установки «только для меня» выберите папку, куда можно писать без прав администратора	Для встановлення «лише для мене» виберіть теку, куди можна писати без прав адміністратора	For a “just for me” install, choose a folder you can write to without admin rights
+Нужно около 5 МБ	Потрібно близько 5 МБ	Needs about 5 MB
+Нужно около 5 МБ и ещё 200 МБ для .NET	Потрібно близько 5 МБ і ще 200 МБ для .NET	Needs about 5 MB plus 200 MB for .NET
+. Свободно на диске {0} {1}	. Вільно на диску {0} {1}	. Free on drive {0}: {1}
+. Retypo уже установлен здесь	. Retypo вже встановлено тут	. Retypo is already installed here
+ ГБ	 ГБ	 GB
+Ярлык на рабочем столе	Ярлик на робочому столі	Desktop shortcut
+Retypo тихо сидит в трее и ждёт горячую клавишу Ctrl+Alt+F	Retypo тихо сидить у треї й чекає гарячу клавішу Ctrl+Alt+F	Retypo sits quietly in the tray and waits for Ctrl+Alt+F
+Новые версии скачиваются и ставятся сами, Retypo просто перезапустится.	Нові версії завантажуються й ставляться самі, Retypo просто перезапуститься.	New versions download and install by themselves, Retypo just restarts.
+Новые версии скачиваются сами; установка — в одно нажатие (Windows спросит права администратора).	Нові версії завантажуються самі; встановлення — одним натисканням (Windows запитає права адміністратора).	New versions download by themselves; install with one click (Windows asks for admin rights).
+Retypo не будет обращаться к GitHub. Проверить можно вручную в настройках.	Retypo не звертатиметься до GitHub. Перевірити можна вручну в налаштуваннях.	Retypo won't contact GitHub. You can check by hand in the settings.
+Retypo покажет уведомление о новой версии, а вы решите, когда обновиться.	Retypo покаже сповіщення про нову версію, а ви вирішите, коли оновитися.	Retypo shows a notification about a new version and you decide when to update.
+Retypo {0} установлен в {1}.\r\n\r\n	Retypo {0} встановлено в {1}.\r\n\r\n	Retypo {0} is installed in {1}.\r\n\r\n
+Значок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. 	Значок з'явиться в треї біля годинника. Виділіть текст (або просто допишіть рядок) і натисніть Ctrl+Alt+F. 	Its icon appears in the tray next to the clock. Select text (or just finish a line) and press Ctrl+Alt+F. 
+Установка отменена.	Встановлення скасовано.	Installation cancelled.
+Установка не завершена: 	Встановлення не завершено: 	Installation not finished: 
+\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.	\r\n\r\nНічого важливого не змінено. Можна спробувати ще раз. Подробиці — у журналі встановлення.	\r\n\r\nNothing important was changed. You can try again. Details are in the setup log.
+Для установки в Program Files нужны права администратора.\r\n\r\nМожно выбрать «Только для меня» — тогда права не нужны.	Для встановлення в Program Files потрібні права адміністратора.\r\n\r\nМожна вибрати «Лише для мене» — тоді права не потрібні.	Installing into Program Files needs admin rights.\r\n\r\nYou can choose “Just for me” — then no rights are needed.
+Retypo удалён с этого компьютера.	Retypo видалено з цього комп'ютера.	Retypo was removed from this PC.
+ Настройки и ключи тоже удалены.	 Налаштування й ключі теж видалено.	 Settings and keys were deleted too.
+ Ваши настройки остались в 	 Ваші налаштування залишилися в 	 Your settings stayed in 
+ — при повторной установке всё вернётся.	 — під час повторного встановлення все повернеться.	 — everything comes back if you install again.
+\r\n\r\nСпасибо, что пользовались!	\r\n\r\nДякуємо, що користувалися!	\r\n\r\nThanks for using it!
+Удаление не завершено: 	Видалення не завершено: 	Removal not finished: 
+Retypo обновлён до версии {0} и снова работает в трее.	Retypo оновлено до версії {0}, і він знову працює в треї.	Retypo is updated to version {0} and running in the tray again.
+. Retypo продолжает работать в прежней версии.	. Retypo продовжує працювати в попередній версії.	. Retypo keeps running the previous version.
+Запустить Retypo	Запустити Retypo	Start Retypo
+Открыть журнал	Відкрити журнал	Open log
+Удалить Retypo{0}?	Видалити Retypo{0}?	Remove Retypo{0}?
+Удалить также мои настройки, ключи нейросетей и статистику	Видалити також мої налаштування, ключі нейромереж і статистику	Also delete my settings, AI keys and statistics
+Папка 	Тека 	Folder 
+. Если оставить, при повторной установке всё вернётся	. Якщо залишити, під час повторного встановлення все повернеться	. If kept, everything comes back if you install again
+Папка: 	Тека: 	Folder: 
+Укажите полный путь к папке, например C:\\Program Files\\Retypo	Вкажіть повний шлях до теки, наприклад C:\\Program Files\\Retypo	Enter the full folder path, e.g. C:\\Program Files\\Retypo
+В пути есть недопустимые символы	У шляху є недопустимі символи	The path has invalid characters
+Нельзя ставить в корень диска — выберите папку	Не можна ставити в корінь диска — виберіть теку	Can't install into a drive root — choose a folder
+Это системная папка — выберите отдельную папку для Retypo	Це системна тека — виберіть окрему теку для Retypo	This is a system folder — choose a separate folder for Retypo
+Папка не пустая — выберите пустую или новую папку	Тека не порожня — виберіть порожню або нову теку	The folder isn't empty — choose an empty or new folder
+ МБ	 МБ	 MB
+неверный размер описания релиза	неправильний розмір опису релізу	wrong release description size
+подпись релиза не совпадает — файл подделан или повреждён	підпис релізу не збігається — файл підроблений або пошкоджений	release signature doesn't match — the file is forged or damaged
+неизвестный формат описания релиза	невідомий формат опису релізу	unknown release description format
+неверная строка файла	неправильний рядок файлу	bad file line
+в описании релиза нет версии или Retypo.exe	в описі релізу немає версії або Retypo.exe	the release description has no version or Retypo.exe
+: размер не совпадает	: розмір не збігається	: size doesn't match
+: контрольная сумма не совпадает	: контрольна сума не збігається	: checksum doesn't match
+Как в Windows	Як у Windows	Like Windows
+Язык интерфейса	Мова інтерфейсу	Interface language
+OpenRouter: любая бесплатная	OpenRouter: будь-яка безкоштовна	OpenRouter: any free model
+Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4 (backup)

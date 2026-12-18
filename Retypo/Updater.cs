@@ -107,7 +107,7 @@ internal sealed class Updater
                 {
                     resp.EnsureSuccessStatusCode();
                     if (resp.Content.Headers.ContentLength is long len && len != f.Size)
-                        throw new InvalidDataException(f.Name + ": неверный размер на сервере");
+                        throw new InvalidDataException(f.Name + L.T(": неверный размер на сервере"));
                     await using var src = await resp.Content.ReadAsStreamAsync();
                     await using var dst = File.Create(part);
                     var buf = new byte[81920];
@@ -116,7 +116,7 @@ internal sealed class Updater
                     while ((n = await src.ReadAsync(buf)) > 0)
                     {
                         got += n;
-                        if (got > f.Size) throw new InvalidDataException(f.Name + ": файл больше ожидаемого");
+                        if (got > f.Size) throw new InvalidDataException(f.Name + L.T(": файл больше ожидаемого"));
                         await dst.WriteAsync(buf.AsMemory(0, n));
                         int pct = (int)((done + got) * 100 / Math.Max(1, total));
                         if (pct != Percent) { Percent = pct; Set(Phase.Downloading); }
@@ -149,7 +149,7 @@ internal sealed class Updater
             // Re-check the signature and every file right before using them.
             var m = ReleaseManifest.Verify(File.ReadAllBytes(Path.Combine(dir, ReleaseManifest.ManifestName)),
                                            File.ReadAllBytes(Path.Combine(dir, ReleaseManifest.SignatureName)));
-            if (m.Version <= Current) throw new InvalidDataException("это не более новая версия");
+            if (m.Version <= Current) throw new InvalidDataException(L.T("это не более новая версия"));
 
             if (CanInstallSilently)
             {
@@ -162,7 +162,7 @@ internal sealed class Updater
             }
 
             var setup = Path.Combine(AppConfig.ExeDir, ReleaseManifest.SetupExe);
-            if (!File.Exists(setup)) throw new FileNotFoundException("нет RetypoSetup.exe рядом с программой — скачайте установщик заново");
+            if (!File.Exists(setup)) throw new FileNotFoundException(L.T("нет RetypoSetup.exe рядом с программой — скачайте установщик заново"));
             Process.Start(new ProcessStartInfo(setup, $"--apply-update \"{dir}\" --pid {Environment.ProcessId}")
                 { UseShellExecute = true, Verb = "runas" });
             Log.Write($"started the installer to update to {m.Version.ToString(3)}");
@@ -170,7 +170,7 @@ internal sealed class Updater
         }
         catch (Win32Exception e) when (e.NativeErrorCode == 1223) // the user said "No" to the admin prompt
         {
-            Set(Phase.Ready, "Установка отменена");
+            Set(Phase.Ready, L.T("Установка отменена"));
             return false;
         }
         catch (Exception e)
@@ -236,12 +236,12 @@ internal sealed class Updater
 
     private static async Task<byte[]> GetBytesAsync(string url, int max)
     {
-        if (!ReleaseManifest.IsAllowedUrl(url)) throw new InvalidDataException("разрешены только HTTPS-ссылки");
+        if (!ReleaseManifest.IsAllowedUrl(url)) throw new InvalidDataException(L.T("разрешены только HTTPS-ссылки"));
         using var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
         if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode}", null, resp.StatusCode);
-        if (resp.Content.Headers.ContentLength > max) throw new InvalidDataException("ответ слишком большой");
+        if (resp.Content.Headers.ContentLength > max) throw new InvalidDataException(L.T("ответ слишком большой"));
         var bytes = await resp.Content.ReadAsByteArrayAsync();
-        if (bytes.Length > max) throw new InvalidDataException("ответ слишком большой");
+        if (bytes.Length > max) throw new InvalidDataException(L.T("ответ слишком большой"));
         return bytes;
     }
 
@@ -259,9 +259,9 @@ internal sealed class Updater
 
     private static string Friendly(Exception e) => e switch
     {
-        HttpRequestException or TaskCanceledException => "нет связи с GitHub",
+        HttpRequestException or TaskCanceledException => L.T("нет связи с GitHub"),
         InvalidDataException => e.Message,
-        UnauthorizedAccessException => "нет доступа к папке программы",
+        UnauthorizedAccessException => L.T("нет доступа к папке программы"),
         _ => e.Message,
     };
 }

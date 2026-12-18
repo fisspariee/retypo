@@ -53,7 +53,7 @@ internal sealed class SettingsForm : Form
         _quit = quit;
         _stats = stats ?? Stats.Load();
 
-        Text = "Retypo — настройки";
+        Text = L.T("Retypo — настройки");
         Font = Body;
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
@@ -67,12 +67,12 @@ internal sealed class SettingsForm : Form
         _content.Controls.Add(BuildHeader());
         Controls.Add(BuildSidebar());
 
-        AddPage(Glyph.Home, "Обзор", BuildOverview());
-        AddPage(Glyph.Settings, "Основное", BuildGeneral());
-        AddPage(Glyph.Robot, "Нейросети", BuildProviders());
-        AddPage(Glyph.Blocked, "Исключения", BuildExcluded());
-        AddPage(Glyph.Edit, "Проверка", BuildTry());
-        AddPage(Glyph.Info, "О программе", BuildAbout());
+        AddPage(Glyph.Home, L.T("Обзор"), BuildOverview());
+        AddPage(Glyph.Settings, L.T("Основное"), BuildGeneral());
+        AddPage(Glyph.Robot, L.T("Нейросети"), BuildProviders());
+        AddPage(Glyph.Blocked, L.T("Исключения"), BuildExcluded());
+        AddPage(Glyph.Edit, L.T("Проверка"), BuildTry());
+        AddPage(Glyph.Info, L.T("О программе"), BuildAbout());
 
         ShowPage(startPage);
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveNow(); };
@@ -103,13 +103,14 @@ internal sealed class SettingsForm : Form
         if (DisableSave) return;
         try
         {
+            if (LiveIgnoreSource != null) _cfg.LiveIgnoreWords = LiveIgnoreSource(); // words undone while the window was open
             _cfg.Save();
             SavedAny = true;
             _apply?.Invoke(Clone(_cfg));
         }
         catch (Exception e)
         {
-            MessageBox.Show(this, "Не удалось сохранить настройки: " + e.Message, "Retypo", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, L.T("Не удалось сохранить настройки: ") + e.Message, "Retypo", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -137,11 +138,11 @@ internal sealed class SettingsForm : Form
         {
             var g = e.Graphics;
             _t.PaintInk(g, new Rectangle(0, 0, promo.Width, promo.Height), S(18));
-            TextRenderer.DrawText(g, "Проверьте Retypo", BodyStrong, new Rectangle(0, S(18), promo.Width, S(24)), _t.InkText, TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(g, "Вставьте текст с ошибками и посмотрите результат", Caption,
+            TextRenderer.DrawText(g, L.T("Проверьте Retypo"), BodyStrong, new Rectangle(0, S(18), promo.Width, S(24)), _t.InkText, TextFormatFlags.HorizontalCenter);
+            TextRenderer.DrawText(g, L.T("Вставьте текст с ошибками и посмотрите результат"), Caption,
                 new Rectangle(S(16), S(46), promo.Width - S(32), S(40)), _t.InkMuted, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
         };
-        var tryBtn = new FluentButton(_t, "Попробовать") { Segment = true, Selected = true, Underlay = Color.Transparent };
+        var tryBtn = new FluentButton(_t, L.T("Попробовать")) { Segment = true, Selected = true, Underlay = Color.Transparent };
         tryBtn.Location = new Point((promo.Width - tryBtn.Width) / 2, S(108));
         tryBtn.Click += (_, _) => ShowPage(PageTry);
         promo.Controls.Add(tryBtn);
@@ -156,8 +157,8 @@ internal sealed class SettingsForm : Form
             y += S(44);
         }
         Link(Glyph.Code, "config.json", () => OpenUrl(AppConfig.ConfigPath));
-        Link("\uE897", "Справка", () => OpenUrl("https://github.com/fisspariee/retypo#readme"));
-        if (_quit != null) Link("\uE7E8", "Выйти из Retypo", () => { Close(); _quit(); });
+        Link("\uE897", L.T("Справка"), () => OpenUrl("https://github.com/fisspariee/retypo#readme"));
+        if (_quit != null) Link("\uE7E8", L.T("Выйти из Retypo"), () => { Close(); _quit(); });
 
         side.Controls.Add(_navList);
         side.Controls.Add(bottom);
@@ -214,10 +215,16 @@ internal sealed class SettingsForm : Form
     }
 
     public int PageCount => _pages.Count;
+    /// <summary>Opens the window again on a page (after the interface language changed).</summary>
+    public Action<int>? Reopen { get; set; }
+    /// <summary>The running app's list of words not to switch (it grows while typing).</summary>
+    public Func<List<string>>? LiveIgnoreSource { get; set; }
+    private int _currentPage;
 
     public void ShowPage(int index)
     {
         if (index < 0 || index >= _pages.Count) index = 0;
+        _currentPage = index;
         for (int i = 0; i < _pages.Count; i++)
         {
             _pages[i].page.Visible = i == index;
@@ -229,7 +236,7 @@ internal sealed class SettingsForm : Form
     // ================================================================ building blocks
     private StackPanel Page(string title)
     {
-        return new StackPanel { BackColor = _t.Back, Padding = new Padding(S(30), S(2), S(36), S(28)), Gap = S(8), MaxContentWidth = S(1100) };
+        return new StackPanel { BackColor = _t.Back, Padding = new Padding(S(30), S(2), S(36), S(28)), Gap = S(8), MaxContentWidth = S(1100), DarkScrollBar = _t.Dark };
     }
 
     private TextBlock Header(string text) => new(_t, text, SubtitleStrong) { Margin = new Padding(S(4), S(18), 0, S(4)) };
@@ -268,20 +275,20 @@ internal sealed class SettingsForm : Form
     // ================================================================ General
     private Control BuildGeneral()
     {
-        var p = Page("Основное");
+        var p = Page(L.T("Основное"));
 
-        p.Controls.Add(Header("Горячие клавиши"));
+        p.Controls.Add(Header(L.T("Горячие клавиши")));
         var fix = new HotkeyBox { Value = _cfg.HotkeyFix };
         var undo = new HotkeyBox { Value = _cfg.HotkeyUndo };
-        var fixCard = Card(Glyph.Keyboard, "Исправить текст", "Выделите текст или просто допишите строку и нажмите сочетание", new Framed(_t, fix, S(200)));
-        var undoCard = Card(Glyph.Undo, "Вернуть как было", "Отменяет последнее исправление (в том же окне, 5 минут)", new Framed(_t, undo, S(200)));
+        var fixCard = Card(Glyph.Keyboard, L.T("Исправить текст"), L.T("Исправляет выделенный текст, а если ничего не выделено — весь текст в поле"), new Framed(_t, fix, S(200)));
+        var undoCard = Card(Glyph.Undo, L.T("Вернуть как было"), L.T("Отменяет последнее исправление, в том числе смену раскладки при наборе"), new Framed(_t, undo, S(200)));
         void HotkeyChanged(HotkeyBox box, bool isFix)
         {
             var other = isFix ? _cfg.HotkeyUndo : _cfg.HotkeyFix;
             if (string.Equals(box.Value, other, StringComparison.OrdinalIgnoreCase))
             {
                 box.Value = isFix ? _cfg.HotkeyFix : _cfg.HotkeyUndo;
-                (isFix ? fixCard : undoCard).Description = "Это сочетание уже занято другой командой Retypo";
+                (isFix ? fixCard : undoCard).Description = L.T("Это сочетание уже занято другой командой Retypo");
                 return;
             }
             if (isFix) _cfg.HotkeyFix = box.Value; else _cfg.HotkeyUndo = box.Value;
@@ -295,39 +302,67 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(fixCard);
         p.Controls.Add(undoCard);
 
-        p.Controls.Add(Header("Что исправлять"));
-        var layout = Card(Glyph.Globe, "Неправильная раскладка", "ghbdtn → привет, руддщ → hello. Работает без интернета",
+        p.Controls.Add(Header(L.T("Что исправлять")));
+        var live = Card(Glyph.Keyboard, L.T("Исправлять раскладку при наборе"), L.T("Как Punto Switcher: слово, набранное не в той раскладке, меняется после пробела, и раскладка переключается. Не то слово — сразу нажмите «Вернуть как было»"),
+            Toggle(_cfg.LiveLayoutFix, v => _cfg.LiveLayoutFix = v));
+        var layout = Card(Glyph.Globe, L.T("Неправильная раскладка по горячей клавише"), L.T("ghbdtn → привет, руддщ → hello. Работает без интернета"),
             Toggle(_cfg.LocalLayoutFix, v => _cfg.LocalLayoutFix = v));
-        var ai = Card(Glyph.Sparkle, "Опечатки и пунктуация", "Запятые, точки, опечатки — через нейросеть",
+        var ai = Card(Glyph.Sparkle, L.T("Опечатки и пунктуация"), L.T("Запятые, точки, опечатки — через нейросеть"),
             Toggle(_cfg.UseAi, v => _cfg.UseAi = v));
 
         var casing = new ComboField(_t, false, S(220));
-        var casingModes = new[] { (Casing.Auto, "По правилам"), (Casing.Keep, "Как я написал"), (Casing.Lower, "Всё строчными") };
+        var casingModes = new[] { (Casing.Auto, L.T("По правилам")), (Casing.Keep, L.T("Как я написал")), (Casing.Lower, L.T("Всё строчными")) };
         foreach (var (_, label) in casingModes) casing.Items.Add(label);
         casing.SelectedIndex = Math.Max(0, Array.FindIndex(casingModes, m => m.Item1 == Casing.Normalize(_cfg.Capitalization)));
         casing.SelectedIndexChanged += (_, _) => { _cfg.Capitalization = casingModes[casing.SelectedIndex].Item1; Changed(); };
-        var caps = Card(Glyph.Font, "Заглавные буквы", "По правилам — «Привет, как дела?». Как я написал — регистр не трогается. Или всё строчными",
+        var caps = Card(Glyph.Font, L.T("Заглавные буквы"), L.T("По правилам — «Привет, как дела?». Как я написал — регистр не трогается. Или всё строчными"),
             casing);
 
-        var langs = Row(LangChip("Русский", "ru"), LangChip("Українська", "uk"), LangChip("English", "en"));
-        var lang = Card(Glyph.Text, "Языки", "Какие языки распознавать и исправлять", langs);
-        Join(layout, ai, caps, lang);
-        foreach (var c in new[] { layout, ai, caps, lang }) p.Controls.Add(c);
+        var langs = Row(LangChip(L.T("Русский"), "ru"), LangChip(L.T("Українська"), "uk"), LangChip("English", "en"));
+        var lang = Card(Glyph.Text, L.T("Языки"), L.T("Какие языки распознавать и исправлять"), langs);
+        Join(live, layout, ai, caps, lang);
+        foreach (var c in new[] { live, layout, ai, caps, lang }) p.Controls.Add(c);
 
-        p.Controls.Add(Header("Поведение"));
-        var line = Card(Glyph.Cursor, "Если ничего не выделено", "Брать строку от начала до курсора",
-            Toggle(_cfg.SelectLineIfNothingSelected, v => _cfg.SelectLineIfNothingSelected = v));
-        var clip = Card(Glyph.Clipboard, "Восстанавливать буфер обмена", "После вставки вернуть то, что было скопировано раньше",
+        p.Controls.Add(Header(L.T("Поведение")));
+        var nothing = new ComboField(_t, false, S(220));
+        var nothingModes = new[] { (NothingSelected.All, L.T("Весь текст в поле")), (NothingSelected.Line, L.T("Строку до курсора")), (NothingSelected.None, L.T("Ничего не делать")) };
+        foreach (var (_, label) in nothingModes) nothing.Items.Add(label);
+        nothing.SelectedIndex = Math.Max(0, Array.FindIndex(nothingModes, m => m.Item1 == NothingSelected.Normalize(_cfg.WhenNothingSelected)));
+        nothing.SelectedIndexChanged += (_, _) =>
+        {
+            _cfg.WhenNothingSelected = nothingModes[nothing.SelectedIndex].Item1;
+            _cfg.SelectLineIfNothingSelected = _cfg.WhenNothingSelected != NothingSelected.None;
+            Changed();
+        };
+        var line = Card(Glyph.Cursor, L.T("Если ничего не выделено"), L.T("Что исправлять по горячей клавише"), nothing);
+
+        var ui = new ComboField(_t, false, S(220));
+        var uiLangs = new[] { "", L.Ru, L.Uk, L.En };
+        foreach (var code in uiLangs) ui.Items.Add(code.Length == 0 ? L.T("Как в Windows") : L.NameOf(code));
+        ui.SelectedIndex = Math.Max(0, Array.IndexOf(uiLangs, _cfg.UiLanguage ?? ""));
+        ui.SelectedIndexChanged += (_, _) =>
+        {
+            var code = uiLangs[ui.SelectedIndex];
+            if (code == (_cfg.UiLanguage ?? "")) return;
+            _cfg.UiLanguage = code;
+            Changed();
+            L.Set(code);
+            int page = _currentPage;
+            var reopen = Reopen;
+            BeginInvoke(new Action(() => { Close(); reopen?.Invoke(page); })); // build the window again in the new language
+        };
+        var uiCard = Card(Glyph.Globe, L.T("Язык интерфейса"), "Русский · Українська · English", ui);
+        var clip = Card(Glyph.Clipboard, L.T("Восстанавливать буфер обмена"), L.T("После вставки вернуть то, что было скопировано раньше"),
             Toggle(_cfg.RestoreClipboard, v => _cfg.RestoreClipboard = v));
-        var notify = Card(Glyph.Bell, "Уведомление «Исправлено»", "Ошибки показываются всегда",
+        var notify = Card(Glyph.Bell, L.T("Уведомление «Исправлено»"), L.T("Ошибки показываются всегда"),
             Toggle(_cfg.NotifySuccess, v => _cfg.NotifySuccess = v));
         var startup = new ToggleSwitch(_t, SafeStartup());
         startup.CheckedChanged += (_, _) => { try { Startup.Set(startup.Checked); } catch { /* ignore */ } };
-        var auto = Card(Glyph.Power, "Запускать вместе с Windows", null, startup);
+        var auto = Card(Glyph.Power, L.T("Запускать вместе с Windows"), null, startup);
 
         var timeout = new ComboField(_t, false, S(120));
         int[] secs = { 3, 5, 8, 10, 15, 20 };
-        foreach (var s in secs) timeout.Items.Add($"{s} сек");
+        foreach (var s in secs) timeout.Items.Add(L.F("{0} сек", s));
         timeout.SelectedIndex = Math.Max(0, Array.FindIndex(secs, s => s >= _cfg.TimeoutSec));
         timeout.SelectedIndexChanged += (_, _) =>
         {
@@ -335,9 +370,9 @@ internal sealed class SettingsForm : Form
             _cfg.TotalTimeoutSec = Math.Max(12, _cfg.TimeoutSec * 2.5);
             Changed();
         };
-        var wait = Card(Glyph.Clock, "Сколько ждать нейросеть", "Потом пробуется следующая из списка", timeout);
-        Join(line, clip, notify, auto, wait);
-        foreach (var c in new[] { line, clip, notify, auto, wait }) p.Controls.Add(c);
+        var wait = Card(Glyph.Clock, L.T("Сколько ждать нейросеть"), L.T("Потом пробуется следующая из списка"), timeout);
+        Join(uiCard, line, clip, notify, auto, wait);
+        foreach (var c in new[] { uiCard, line, clip, notify, auto, wait }) p.Controls.Add(c);
         return p;
     }
 
@@ -346,28 +381,28 @@ internal sealed class SettingsForm : Form
 
     private Control BuildOverview()
     {
-        var p = Page("Обзор");
+        var p = Page(L.T("Обзор"));
         var now = DateTime.Now.Date;
         int today = _stats.OnDay(now), yesterday = _stats.OnDay(now.AddDays(-1));
 
-        var cToday = new StatCard(_t, "Исправлено сегодня", today.ToString(), "чем вчера", featured: true);
+        var cToday = new StatCard(_t, L.T("Исправлено сегодня"), today.ToString(), L.T("чем вчера"), featured: true);
         if (yesterday > 0)
         {
             double diff = (today - yesterday) / (double)yesterday;
             cToday.Trend = diff >= 0 ? 1 : -1;
             cToday.TrendText = $"{Math.Abs(diff) * 100:0}%";
         }
-        else cToday.Note = today > 0 ? "первые за два дня" : "пока ни одного";
-        var cTotal = new StatCard(_t, "За всё время", _stats.Total.ToString("N0", Ru), $"{_stats.TotalChars.ToString("N0", Ru)} символов");
+        else cToday.Note = today > 0 ? L.T("первые за два дня") : L.T("пока ни одного");
+        var cTotal = new StatCard(_t, L.T("За всё время"), _stats.Total.ToString("N0", Ru), L.F("{0} символов", _stats.TotalChars.ToString("N0", Ru)));
         double avg = _stats.AverageSeconds();
-        var cAvg = new StatCard(_t, "Среднее время", avg > 0 ? $"{avg:0.0} с" : "—", "по последним 50");
-        var cOk = new StatCard(_t, "Без ошибок", _stats.Recent.Count > 0 ? $"{_stats.SuccessRate() * 100:0}%" : "—", "из последних 100");
+        var cAvg = new StatCard(_t, L.T("Среднее время"), avg > 0 ? L.F("{0:0.0} с", avg) : "—", L.T("по последним 50"));
+        var cOk = new StatCard(_t, L.T("Без ошибок"), _stats.Recent.Count > 0 ? $"{_stats.SuccessRate() * 100:0}%" : "—", L.T("из последних 100"));
         p.Controls.Add(new HRow(_t, S(124)).Add(cToday).Add(cTotal).Add(cAvg).Add(cOk));
 
         // chart + range pills
-        var chart = new BarChart(_t, "Исправления");
-        var week = new FluentButton(_t, "7 дней") { Segment = true, Selected = true };
-        var month = new FluentButton(_t, "30 дней") { Segment = true };
+        var chart = new BarChart(_t, L.T("Исправления"));
+        var week = new FluentButton(_t, L.T("7 дней")) { Segment = true, Selected = true };
+        var month = new FluentButton(_t, L.T("30 дней")) { Segment = true };
         void Range(int days)
         {
             week.Selected = days == 7; month.Selected = days == 30;
@@ -395,7 +430,7 @@ internal sealed class SettingsForm : Form
         Range(7);
 
         // right column: hotkeys + provider share
-        var side = new DashCard(_t, "Горячие клавиши");
+        var side = new DashCard(_t, L.T("Горячие клавиши"));
         var donut = new Donut(_t);
         var top = _stats.ByProvider.Where(kv => kv.Key != "local").OrderByDescending(kv => kv.Value).FirstOrDefault();
         int sum = _stats.ByProvider.Values.Sum();
@@ -405,16 +440,16 @@ internal sealed class SettingsForm : Form
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            TextRenderer.DrawText(g, "Исправить", Caption, new Point(S(22), S(58)), _t.Muted);
+            TextRenderer.DrawText(g, L.T("Исправить"), Caption, new Point(S(22), S(58)), _t.Muted);
             KeyCaps.Draw(g, _t, _cfg.HotkeyFix, S(22), S(80), S(46), big: true);
-            TextRenderer.DrawText(g, "Вернуть как было", Caption, new Point(S(22), S(146)), _t.Muted);
+            TextRenderer.DrawText(g, L.T("Вернуть как было"), Caption, new Point(S(22), S(146)), _t.Muted);
             KeyCaps.Draw(g, _t, _cfg.HotkeyUndo, S(22), S(166), S(34), big: false);
 
             // inner card, like "Community growth"
             var inner = new Rectangle(S(12), side.Height - S(104), side.Width - S(24), S(92));
             FillRounded(g, _t.Card, _t.Input, inner, S(14));
-            TextRenderer.DrawText(g, "Главная нейросеть", BodyStrong, new Point(inner.X + S(18), inner.Y + S(22)), _t.Text);
-            var name = top.Key ?? (sum > 0 ? "только раскладка" : "пока нет данных");
+            TextRenderer.DrawText(g, L.T("Главная нейросеть"), BodyStrong, new Point(inner.X + S(18), inner.Y + S(22)), _t.Text);
+            var name = top.Key ?? (sum > 0 ? L.T("только раскладка") : L.T("пока нет данных"));
             TextRenderer.DrawText(g, name, Caption, new Rectangle(inner.X + S(18), inner.Y + S(48), inner.Width - S(110), S(20)), _t.Muted,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         };
@@ -429,7 +464,7 @@ internal sealed class SettingsForm : Form
         return p;
     }
 
-    private static readonly System.Globalization.CultureInfo Ru = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
+    private static System.Globalization.CultureInfo Ru => L.Culture; // dates and numbers in the interface language
 
     private static bool SafeStartup() { try { return Startup.IsEnabled; } catch { return false; } }
 
@@ -456,13 +491,13 @@ internal sealed class SettingsForm : Form
     // ================================================================ Providers
     private static readonly (string label, ProviderConfig p)[] Presets =
     {
-        ("Google Gemini — бесплатно", new ProviderConfig { Name = "Gemini Flash-Lite",
+        (L.T("Google Gemini — бесплатно"), new ProviderConfig { Name = "Gemini Flash-Lite",
             BaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/", Model = "gemini-3.1-flash-lite" }),
-        ("Groq — бесплатно, очень быстро", new ProviderConfig { Name = "Groq gpt-oss-120b", BaseUrl = "https://api.groq.com/openai/v1",
+        (L.T("Groq — бесплатно, очень быстро"), new ProviderConfig { Name = "Groq gpt-oss-120b", BaseUrl = "https://api.groq.com/openai/v1",
             Model = "openai/gpt-oss-120b", ExtraBody = new JsonObject { ["reasoning_effort"] = "low" } }),
-        ("OpenRouter — бесплатные модели", new ProviderConfig { Name = "OpenRouter Gemma 4 (free)",
+        (L.T("OpenRouter — бесплатные модели"), new ProviderConfig { Name = "OpenRouter Gemma 4 (free)",
             BaseUrl = "https://openrouter.ai/api/v1", Model = "google/gemma-4-31b-it:free" }),
-        ("Другой OpenAI-совместимый API", new ProviderConfig { Name = "Мой провайдер", BaseUrl = "https://", Model = "" }),
+        (L.T("Другой OpenAI-совместимый API"), new ProviderConfig { Name = L.T("Мой провайдер"), BaseUrl = "https://", Model = "" }),
     };
 
     private static string KeyUrlFor(string baseUrl) =>
@@ -485,7 +520,7 @@ internal sealed class SettingsForm : Form
 
     private Control BuildProviders()
     {
-        var p = Page("Нейросети");
+        var p = Page(L.T("Нейросети"));
         _provPage = p;
         var info = new CardPanel(_t) { Fill = _t.Input, Height = S(64), Margin = new Padding(0, 0, 0, S(10)) };
         info.Paint += (_, e) =>
@@ -493,8 +528,8 @@ internal sealed class SettingsForm : Form
             TextRenderer.DrawText(e.Graphics, Glyph.Info, Icon16, new Rectangle(S(18), 0, S(24), info.Height), _t.Accent,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
             TextRenderer.DrawText(e.Graphics,
-                "Нейросети пробуются сверху вниз: если первая не ответила или упёрлась в лимит, берётся следующая. " +
-                "Нажмите на строку, чтобы изменить ключ или модель. Ключи хранятся только у вас в config.json.",
+                L.T("Нейросети пробуются сверху вниз: если первая не ответила или упёрлась в лимит, берётся следующая. ") +
+                L.T("Нажмите на строку, чтобы изменить ключ или модель. Ключи хранятся только у вас в config.json."),
                 Caption, new Rectangle(S(54), S(12), info.Width - S(72), info.Height - S(20)), _t.Text, TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter);
         };
         p.Controls.Add(info);
@@ -505,7 +540,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(_editor);
         foreach (var prov in _cfg.Providers) AddRow(prov);
 
-        var add = new FluentButton(_t, "Добавить нейросеть", false, Glyph.Add);
+        var add = new FluentButton(_t, L.T("Добавить нейросеть"), false, Glyph.Add);
         var addMenu = new ContextMenuStrip { Renderer = new FluentMenuRenderer(_t), Font = Body };
         foreach (var (label, preset) in Presets) addMenu.Items.Add(label, null, (_, _) => AddProvider(preset));
         add.Click += (_, _) => addMenu.Show(add, new Point(0, add.Height + S(2)));
@@ -590,25 +625,25 @@ internal sealed class SettingsForm : Form
         _eName = new TextBox();
         _eUrl = new TextBox();
         _eModel = new ComboField(_t, true, S(300));
-        _eKey = new TextBox { UseSystemPasswordChar = true, PlaceholderText = "вставьте ключ сюда" };
-        _eExtra = new TextBox { PlaceholderText = "{\"reasoning_effort\": \"low\"} — можно пусто" };
+        _eKey = new TextBox { UseSystemPasswordChar = true, PlaceholderText = L.T("вставьте ключ сюда") };
+        _eExtra = new TextBox { PlaceholderText = L.T("{\"reasoning_effort\": \"low\"} — можно пусто") };
 
-        grid.Controls.Add(Field("Название", new Framed(_t, _eName, S(300))), 0, 0);
-        grid.Controls.Add(Field("Модель", _eModel), 1, 0);
-        grid.Controls.Add(Field("API-ключ", new Framed(_t, _eKey, S(300))), 0, 1);
-        grid.Controls.Add(Field("Адрес API (base_url)", new Framed(_t, _eUrl, S(300))), 1, 1);
-        grid.Controls.Add(Field("Доп. параметры запроса (JSON)", new Framed(_t, _eExtra, S(300))), 0, 2);
+        grid.Controls.Add(Field(L.T("Название"), new Framed(_t, _eName, S(300))), 0, 0);
+        grid.Controls.Add(Field(L.T("Модель"), _eModel), 1, 0);
+        grid.Controls.Add(Field(L.T("API-ключ"), new Framed(_t, _eKey, S(300))), 0, 1);
+        grid.Controls.Add(Field(L.T("Адрес API (base_url)"), new Framed(_t, _eUrl, S(300))), 1, 1);
+        grid.Controls.Add(Field(L.T("Доп. параметры запроса (JSON)"), new Framed(_t, _eExtra, S(300))), 0, 2);
 
-        var test = new FluentButton(_t, "Проверить", true, Glyph.Play);
+        var test = new FluentButton(_t, L.T("Проверить"), true, Glyph.Play);
         _eEye = new FluentButton(_t, "", false, Glyph.View);
-        new ToolTip().SetToolTip(_eEye, "Показать / скрыть ключ");
-        _eKeyLink = new FluentButton(_t, "Получить ключ", false, Glyph.Open);
+        new ToolTip().SetToolTip(_eEye, L.T("Показать / скрыть ключ"));
+        _eKeyLink = new FluentButton(_t, L.T("Получить ключ"), false, Glyph.Open);
         var up = new FluentButton(_t, "", false, Glyph.Up);
         var down = new FluentButton(_t, "", false, Glyph.Down);
         var del = new FluentButton(_t, "", false, Glyph.Delete);
-        new ToolTip().SetToolTip(up, "Выше — пробовать раньше");
-        new ToolTip().SetToolTip(down, "Ниже — пробовать позже");
-        new ToolTip().SetToolTip(del, "Удалить");
+        new ToolTip().SetToolTip(up, L.T("Выше — пробовать раньше"));
+        new ToolTip().SetToolTip(down, L.T("Ниже — пробовать позже"));
+        new ToolTip().SetToolTip(del, L.T("Удалить"));
         test.Click += async (_, _) => await TestProviderAsync();
         _eEye.Click += (_, _) =>
         {
@@ -711,7 +746,7 @@ internal sealed class SettingsForm : Form
     {
         if (_expanded == null) return;
         var prov = _expanded.Provider;
-        if (MessageBox.Show(this, $"Удалить «{prov.Name}»?", "Retypo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (MessageBox.Show(this, L.F("Удалить «{0}»?", prov.Name), "Retypo", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         var row = _expanded;
         _cfg.Providers.Remove(prov);
         _rows.Remove(row);
@@ -735,8 +770,8 @@ internal sealed class SettingsForm : Form
     {
         if (_expanded == null) return;
         var prov = _expanded.Provider;
-        if (!prov.HasKey) { SetStatus("Сначала вставьте API-ключ.", false); return; }
-        SetStatus("Проверяю…", null);
+        if (!prov.HasKey) { SetStatus(L.T("Сначала вставьте API-ключ."), false); return; }
+        SetStatus(L.T("Проверяю…"), null);
         var one = new AppConfig
         {
             Languages = _cfg.Languages.ToList(), TimeoutSec = 20, TotalTimeoutSec = 20,
@@ -747,7 +782,7 @@ internal sealed class SettingsForm : Form
         try
         {
             var (text, _) = await AiClient.CorrectAsync("ghbdtn rfr ltkf? z dxthf yt cvju ghbqnb", one);
-            SetStatus($"✓ Работает, ответ за {sw.Elapsed.TotalSeconds:0.0} с:  «{text}»", true);
+            SetStatus(L.F("✓ Работает, ответ за {0:0.0} с:  «{1}»", sw.Elapsed.TotalSeconds, text), true);
             row.LastTest = true;
         }
         catch (Exception e)
@@ -762,8 +797,8 @@ internal sealed class SettingsForm : Form
     {
         if (_expanded == null) return;
         var prov = _expanded.Provider;
-        if (!prov.HasKey) { SetStatus("Для списка моделей нужен API-ключ.", false); return; }
-        SetStatus("Загружаю список моделей…", null);
+        if (!prov.HasKey) { SetStatus(L.T("Для списка моделей нужен API-ключ."), false); return; }
+        SetStatus(L.T("Загружаю список моделей…"), null);
         _modelsLoading = true;
         try
         {
@@ -782,12 +817,12 @@ internal sealed class SettingsForm : Form
                 .OrderBy(id => id).ToList();
             _eModel.Items.Clear();
             _eModel.Items.AddRange(ids);
-            SetStatus($"Моделей: {ids.Count}. Выберите в списке или впишите название.", null);
+            SetStatus(L.F("Моделей: {0}. Выберите в списке или впишите название.", ids.Count), null);
             if (ids.Count > 0) _eModel.ShowDropDown();
         }
         catch (Exception e)
         {
-            SetStatus("✗ Не удалось получить список моделей: " + e.Message, false);
+            SetStatus(L.T("✗ Не удалось получить список моделей: ") + e.Message, false);
         }
         finally
         {
@@ -801,13 +836,13 @@ internal sealed class SettingsForm : Form
 
     private Control BuildExcluded()
     {
-        var p = Page("Исключения");
+        var p = Page(L.T("Исключения"));
         _exPage = p;
-        p.Controls.Add(Note("В этих программах горячая клавиша ничего не делает: игры, терминалы, менеджеры паролей. " +
-                            "Поля для паролей Retypo пропускает везде сам."));
+        p.Controls.Add(Note(L.T("В этих программах горячая клавиша ничего не делает: игры, терминалы, менеджеры паролей. ") +
+                            L.T("Поля для паролей Retypo пропускает везде сам.")));
 
         var pick = new ComboField(_t, true, S(240));
-        pick.Box!.PlaceholderText = "game.exe";
+        pick.Box!.PlaceholderText = L.T("выберите или впишите имя");
         pick.DropDownOpening += (_, _) =>
         {
             if (pick.Items.Count > 0) return;
@@ -817,7 +852,7 @@ internal sealed class SettingsForm : Form
                 .Where(n => n != "retypo.exe").Distinct().OrderBy(n => n);
             foreach (var n in names) pick.Items.Add(n);
         };
-        var add = new FluentButton(_t, "Добавить", true, Glyph.Add);
+        var add = new FluentButton(_t, L.T("Добавить"), true, Glyph.Add);
         add.Click += (_, _) =>
         {
             var n = pick.Text.Trim().ToLowerInvariant();
@@ -829,11 +864,11 @@ internal sealed class SettingsForm : Form
             RebuildExcluded();
             Changed();
         };
-        var addCard = Card(Glyph.Add, "Добавить программу", "Выберите из запущенных или впишите имя, например game.exe",
+        var addCard = Card(Glyph.Add, L.T("Добавить программу"), L.T("Выберите из запущенных или впишите имя, например game.exe"),
             Row(pick, add));
         addCard.Margin = new Padding(0, 0, 0, S(14));
         p.Controls.Add(addCard);
-        p.Controls.Add(Header("Сейчас исключены"));
+        p.Controls.Add(Header(L.T("Сейчас исключены")));
         RebuildExcluded();
         return p;
     }
@@ -845,7 +880,7 @@ internal sealed class SettingsForm : Form
         foreach (var app in _cfg.ExcludedApps.OrderBy(a => a))
         {
             var del = new FluentButton(_t, "", false, Glyph.Delete);
-            new ToolTip().SetToolTip(del, "Убрать из исключений");
+            new ToolTip().SetToolTip(del, L.T("Убрать из исключений"));
             var name = app;
             del.Click += (_, _) => { _cfg.ExcludedApps.RemoveAll(a => a == name); RebuildExcluded(); Changed(); };
             var card = Card(Glyph.App, app, null, del);
@@ -860,16 +895,16 @@ internal sealed class SettingsForm : Form
     // ================================================================ Try it
     private Control BuildTry()
     {
-        var p = Page("Проверка");
-        p.Controls.Add(Note("Напишите что-нибудь с ошибками и нажмите «Исправить». Используются текущие настройки."));
+        var p = Page(L.T("Проверка"));
+        p.Controls.Add(Note(L.T("Напишите что-нибудь с ошибками и нажмите «Исправить». Используются текущие настройки.")));
 
         var input = new TextBox { Multiline = true, Text = "ghbdtn rfr ltkf? z dxthf yt cvju ghbqnb, ndbnnth gjcvjnhb" };
         var inFrame = new Framed(_t, input, S(600), S(150), _t.Card) { Padding = new Padding(S(18), S(14), S(18), S(14)) };
         input.Font = new Font(UiFamily, 11.5f);
-        p.Controls.Add(new TextBlock(_t, "Текст с ошибками", Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
+        p.Controls.Add(new TextBlock(_t, L.T("Текст с ошибками"), Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
         p.Controls.Add(inFrame);
 
-        var go = new FluentButton(_t, "Исправить", true, Glyph.Sparkle);
+        var go = new FluentButton(_t, L.T("Исправить"), true, Glyph.Sparkle);
         var status = new TextBlock(_t, "", Body, _t.Muted);
         var bar = new Panel { Height = S(52), BackColor = _t.Back };
         go.Location = new Point(0, S(10));
@@ -881,30 +916,30 @@ internal sealed class SettingsForm : Form
         var output = new TextBox { Multiline = true, ReadOnly = true };
         var outFrame = new Framed(_t, output, S(600), S(150), _t.Card) { Padding = new Padding(S(18), S(14), S(18), S(14)) };
         output.Font = new Font(UiFamily, 11.5f);
-        p.Controls.Add(new TextBlock(_t, "Результат", Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
+        p.Controls.Add(new TextBlock(_t, L.T("Результат"), Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
         p.Controls.Add(outFrame);
 
         go.Click += async (_, _) =>
         {
             var text = input.Text.Trim();
             if (text.Length == 0) return;
-            status.Text = "Исправляю…";
+            status.Text = L.T("Исправляю…");
             status.Color = _t.Muted;
             output.Text = "";
             var sw = Stopwatch.StartNew();
             try
             {
-                string result = text, provider = "только раскладка";
+                string result = text, provider = L.T("только раскладка");
                 if (_cfg.LocalLayoutFix) result = (await LayoutFixer.CreateAsync(_cfg.Languages)).Fix(result);
                 var afterLayout = result;
                 if (_cfg.UseAi)
                 {
                     try { (result, provider) = await AiClient.CorrectAsync(result, _cfg); }
-                    catch (NoProvidersException) { provider = "только раскладка — нет ключа нейросети"; }
+                    catch (NoProvidersException) { provider = L.T("только раскладка — нет ключа нейросети"); }
                 }
                 result = Casing.Apply(result, afterLayout, _cfg.Capitalization);
                 output.Text = result;
-                status.Text = $"✓  {provider} · {sw.Elapsed.TotalSeconds:0.0} с";
+                status.Text = L.F("✓  {0} · {1:0.0} с", provider, sw.Elapsed.TotalSeconds);
                 status.Color = _t.Good;
             }
             catch (Exception e)
@@ -920,23 +955,23 @@ internal sealed class SettingsForm : Form
     // ================================================================ Updates
     private void AddUpdates(StackPanel p, string version)
     {
-        p.Controls.Add(Header("Обновления"));
-        var button = new FluentButton(_t, "Проверить", true, Glyph.Refresh);
+        p.Controls.Add(Header(L.T("Обновления")));
+        var button = new FluentButton(_t, L.T("Проверить"), true, Glyph.Refresh);
         var status = Card(Glyph.Refresh, "Retypo " + version, null, button);
 
         var mode = new ComboField(_t, false, S(220));
-        var modes = new[] { (UpdateModes.Auto, "Автоматически"), (UpdateModes.Ask, "Спрашивать"), (UpdateModes.Off, "Не проверять") };
+        var modes = new[] { (UpdateModes.Auto, L.T("Автоматически")), (UpdateModes.Ask, L.T("Спрашивать")), (UpdateModes.Off, L.T("Не проверять")) };
         foreach (var (_, label) in modes) mode.Items.Add(label);
         mode.SelectedIndex = Math.Max(0, Array.FindIndex(modes, m => m.Item1 == UpdateModes.Normalize(_cfg.UpdateMode)));
         string ModeText() => UpdateModes.Normalize(_cfg.UpdateMode) switch
         {
             UpdateModes.Auto => Updater.CanInstallSilently
-                ? "Скачиваются и ставятся сами, Retypo просто перезапустится"
-                : "Скачиваются сами; установить — одним нажатием (Windows спросит права администратора)",
-            UpdateModes.Off => "Проверяйте вручную кнопкой выше",
-            _ => "Retypo покажет уведомление, а вы решите, когда обновиться",
+                ? L.T("Скачиваются и ставятся сами, Retypo просто перезапустится")
+                : L.T("Скачиваются сами; установить — одним нажатием (Windows спросит права администратора)"),
+            UpdateModes.Off => L.T("Проверяйте вручную кнопкой выше"),
+            _ => L.T("Retypo покажет уведомление, а вы решите, когда обновиться"),
         };
-        var modeCard = Card(Glyph.Settings, "Как обновляться", ModeText(), mode);
+        var modeCard = Card(Glyph.Settings, L.T("Как обновляться"), ModeText(), mode);
         mode.SelectedIndexChanged += (_, _) =>
         {
             _cfg.UpdateMode = modes[mode.SelectedIndex].Item1;
@@ -944,7 +979,7 @@ internal sealed class SettingsForm : Form
             Changed();
         };
 
-        var notes = Card(Glyph.Open, "Что нового", "Список изменений и все версии на GitHub", null);
+        var notes = Card(Glyph.Open, L.T("Что нового"), L.T("Список изменений и все версии на GitHub"), null);
         notes.Clickable = true;
         notes.Cursor = Cursors.Hand;
         notes.Click += (_, _) => OpenUrl(Retypo.Updates.ReleaseManifest.ReleasesPage);
@@ -953,31 +988,31 @@ internal sealed class SettingsForm : Form
         {
             if (IsDisposed) return;
             var u = _updater;
-            string title = "Retypo " + version + " — последняя версия", desc, text = "Проверить";
+            string title = "Retypo " + version + L.T(" — последняя версия"), desc, text = L.T("Проверить");
             bool enabled = u != null;
-            string checkedAt = u?.LastCheck is DateTime t ? $"Проверено в {t:HH:mm}" : "Ещё не проверялось";
+            string checkedAt = u?.LastCheck is DateTime t ? L.F("Проверено в {0:HH:mm}", t) : L.T("Ещё не проверялось");
             switch (u?.State ?? Updater.Phase.Idle)
             {
                 case Updater.Phase.Checking:
-                    desc = "Проверяю GitHub…"; enabled = false; break;
+                    desc = L.T("Проверяю GitHub…"); enabled = false; break;
                 case Updater.Phase.Available:
-                    title = $"Доступна версия {u!.Latest!.Version.ToString(3)}";
-                    desc = $"У вас {version}. Обновление подписано разработчиком и проверяется перед установкой";
-                    text = "Скачать и установить"; break;
+                    title = L.F("Доступна версия {0}", u!.Latest!.Version.ToString(3));
+                    desc = L.F("У вас {0}. Обновление подписано разработчиком и проверяется перед установкой", version);
+                    text = L.T("Скачать и установить"); break;
                 case Updater.Phase.Downloading:
-                    title = $"Скачиваю версию {u!.Latest!.Version.ToString(3)}";
-                    desc = $"{u.Percent}%"; text = "Скачиваю…"; enabled = false; break;
+                    title = L.F("Скачиваю версию {0}", u!.Latest!.Version.ToString(3));
+                    desc = $"{u.Percent}%"; text = L.T("Скачиваю…"); enabled = false; break;
                 case Updater.Phase.Ready:
-                    title = $"Версия {u!.Latest!.Version.ToString(3)} готова к установке";
+                    title = L.F("Версия {0} готова к установке", u!.Latest!.Version.ToString(3));
                     desc = (u.Error != null ? u.Error + ". " : "") + (Updater.CanInstallSilently
-                        ? "Retypo перезапустится за секунду"
-                        : "Windows спросит права администратора, потому что программа стоит в Program Files");
-                    text = "Установить"; break;
+                        ? L.T("Retypo перезапустится за секунду")
+                        : L.T("Windows спросит права администратора, потому что программа стоит в Program Files"));
+                    text = L.T("Установить"); break;
                 case Updater.Phase.Failed:
-                    title = "Не удалось обновиться";
-                    desc = u!.Error ?? "неизвестная ошибка"; break;
+                    title = L.T("Не удалось обновиться");
+                    desc = u!.Error ?? L.T("неизвестная ошибка"); break;
                 default:
-                    desc = u == null ? "Проверка обновлений недоступна в этом окне" : checkedAt; break;
+                    desc = u == null ? L.T("Проверка обновлений недоступна в этом окне") : checkedAt; break;
             }
             status.Title = title;
             status.Description = desc;
@@ -1019,7 +1054,7 @@ internal sealed class SettingsForm : Form
     // ================================================================ About
     private Control BuildAbout()
     {
-        var p = Page("О программе");
+        var p = Page(L.T("О программе"));
         var hero = new CardPanel(_t) { Height = S(120) };
         string version = typeof(SettingsForm).Assembly.GetName().Version?.ToString(3) ?? "";
         hero.Paint += (_, e) =>
@@ -1028,21 +1063,21 @@ internal sealed class SettingsForm : Form
             g.SmoothingMode = SmoothingMode.AntiAlias;
             AppIcon.Draw(g, new Rectangle(S(22), S(26), S(68), S(68)), true);
             TextRenderer.DrawText(g, "Retypo", Subtitle, new Point(S(110), S(24)), _t.Text);
-            TextRenderer.DrawText(g, "Версия " + version, Caption, new Point(S(111), S(52)), _t.Muted);
-            TextRenderer.DrawText(g, "Исправляет раскладку, опечатки и пунктуацию в русском, украинском и английском тексте по горячей клавише.",
+            TextRenderer.DrawText(g, L.T("Версия ") + version, Caption, new Point(S(111), S(52)), _t.Muted);
+            TextRenderer.DrawText(g, L.T("Исправляет раскладку, опечатки и пунктуацию в русском, украинском и английском тексте по горячей клавише."),
                 Body, new Rectangle(S(110), S(74), hero.Width - S(130), S(40)), _t.Text, TextFormatFlags.WordBreak);
         };
         p.Controls.Add(hero);
 
         AddUpdates(p, version);
 
-        p.Controls.Add(Header("Приватность"));
-        var priv = Card(Glyph.Shield, "Текст уходит в выбранную нейросеть",
-            "Google, Groq или OpenRouter получают текст, который вы исправляете. Не исправляйте пароли и секреты. " +
-            "Бесплатные тарифы могут использовать запросы для обучения моделей. Исправление раскладки работает локально.", null);
+        p.Controls.Add(Header(L.T("Приватность")));
+        var priv = Card(Glyph.Shield, L.T("Текст уходит в выбранную нейросеть"),
+            L.T("Google, Groq или OpenRouter получают текст, который вы исправляете. Не исправляйте пароли и секреты. ") +
+            L.T("Бесплатные тарифы могут использовать запросы для обучения моделей. Исправление раскладки работает локально."), null);
         p.Controls.Add(priv);
 
-        p.Controls.Add(Header("Ссылки"));
+        p.Controls.Add(Header(L.T("Ссылки")));
         SettingCard Link(string icon, string title, string desc, string url)
         {
             var c = Card(icon, title, desc, null);
@@ -1051,14 +1086,14 @@ internal sealed class SettingsForm : Form
             c.Click += (_, _) => OpenUrl(url);
             return c;
         }
-        var gh = Link(Glyph.Code, "Исходный код", "github.com/fisspariee/retypo", "https://github.com/fisspariee/retypo");
-        var cfg = Link(Glyph.Settings, "Открыть config.json", "Все настройки и ключи в одном файле", AppConfig.ConfigPath);
-        var dir = Link(Glyph.Folder, "Открыть папку с настройками", "config.json, статистика и журнал retypo.log (без вашего текста)", AppConfig.AppDir);
+        var gh = Link(Glyph.Code, L.T("Исходный код"), "github.com/fisspariee/retypo", "https://github.com/fisspariee/retypo");
+        var cfg = Link(Glyph.Settings, L.T("Открыть config.json"), L.T("Все настройки и ключи в одном файле"), AppConfig.ConfigPath);
+        var dir = Link(Glyph.Folder, L.T("Открыть папку с настройками"), L.T("config.json, статистика и журнал retypo.log (без вашего текста)"), AppConfig.AppDir);
         Join(gh, cfg, dir);
         foreach (var c in new[] { gh, cfg, dir }) p.Controls.Add(c);
 
-        p.Controls.Add(Header("Благодарности"));
-        p.Controls.Add(Card(Glyph.Heart, "wordfreq", "Частотные словари для исправления раскладки — Robyn Speer, CC BY-SA 4.0", null));
+        p.Controls.Add(Header(L.T("Благодарности")));
+        p.Controls.Add(Card(Glyph.Heart, "wordfreq", L.T("Частотные словари для исправления раскладки — Robyn Speer, CC BY-SA 4.0"), null));
         return p;
     }
 }
@@ -1106,7 +1141,7 @@ internal sealed class ProviderRow : Panel, IAutoHeight
     {
         var u = Provider.BaseUrl;
         if (u.Contains("googleapis")) return ("G", Color.FromArgb(66, 133, 244));
-        if (u.Contains("groq")) return ("Q", Color.FromArgb(245, 80, 54));
+        if (u.Contains("groq")) return ("Gr", Color.FromArgb(245, 80, 54));
         if (u.Contains("openrouter")) return ("OR", Color.FromArgb(124, 92, 255));
         if (u.Contains("deepseek")) return ("D", Color.FromArgb(77, 107, 254));
         return ("AI", Color.FromArgb(120, 120, 120));
@@ -1131,16 +1166,16 @@ internal sealed class ProviderRow : Panel, IAutoHeight
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         int x = S(84);
-        var name = string.IsNullOrWhiteSpace(Provider.Name) ? "(без названия)" : Provider.Name;
+        var name = string.IsNullOrWhiteSpace(Provider.Name) ? L.T("(без названия)") : L.T(Provider.Name); // preset names are translated
         TextRenderer.DrawText(g, name, Theme.Body, new Point(x, S(14)), Provider.Enabled ? _t.Text : _t.Disabled);
-        var model = string.IsNullOrWhiteSpace(Provider.Model) ? "модель не указана" : Provider.Model;
-        TextRenderer.DrawText(g, model, Theme.Caption, new Point(x, S(37)), _t.Muted);
+        var model = string.IsNullOrWhiteSpace(Provider.Model) ? L.T("модель не указана") : Provider.Model;
+        TextRenderer.DrawText(g, model, Theme.Caption, new Point(x, S(37)), Provider.Enabled ? _t.Muted : _t.Disabled);
 
         string chip; Color fill, fg;
-        if (!Provider.HasKey) { chip = "Нет ключа"; fill = _t.Input; fg = _t.Muted; }
-        else if (LastTest == false) { chip = "Ошибка"; fill = _t.Bad; fg = Color.White; }
-        else if (LastTest == true) { chip = "Работает"; fill = _t.Good; fg = Color.White; }
-        else { chip = "Ключ есть"; fill = _t.Pill; fg = Color.White; }
+        if (!Provider.HasKey) { chip = L.T("Нет ключа"); fill = _t.Input; fg = _t.Muted; }
+        else if (LastTest == false) { chip = L.T("Ошибка"); fill = _t.Bad; fg = Color.White; }
+        else if (LastTest == true) { chip = L.T("Работает"); fill = _t.Good; fg = Color.White; }
+        else { chip = L.T("Ключ есть"); fill = _t.Pill; fg = Color.White; }
         var chipSize = TextRenderer.MeasureText(chip, Theme.Caption);
         var chipRect = new Rectangle(_toggle.Left - Math.Max(S(84), chipSize.Width + S(24)) - S(28), (Height - S(26)) / 2, Math.Max(S(84), chipSize.Width + S(24)), S(26));
         FillRounded(g, fill, Color.Empty, chipRect, S(13));
@@ -1169,7 +1204,7 @@ internal sealed class StatusPill : FluentControl
 
     public string Hotkey { get => _hotkey; set { _hotkey = value; Fit(); Invalidate(); } }
 
-    private string Label => On ? $"Включён · {_hotkey}" : "Выключен";
+    private string Label => On ? L.F("Включён · {0}", _hotkey) : L.T("Выключен");
 
     private void Fit() => Width = TextRenderer.MeasureText(Label, Theme.Body).Width + S(60);
 

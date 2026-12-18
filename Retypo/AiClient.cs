@@ -21,7 +21,7 @@ public class AllProvidersFailedException : Exception
 
 public sealed class NoProvidersException : AllProvidersFailedException
 {
-    public NoProvidersException() : base("Нет ни одной нейросети с ключом: добавьте ключ в настройках") { }
+    public NoProvidersException() : base(L.T("Нет ни одной нейросети с ключом: добавьте ключ в настройках")) { }
 }
 
 /// <summary>Calls any OpenAI-compatible /chat/completions endpoint, trying providers in order.</summary>
@@ -76,27 +76,27 @@ public static class AiClient
             {
                 if (Cooldown.TryGetValue(name, out var until) && until > DateTime.UtcNow)
                 {
-                    errors.Add($"{name}: лимит запросов, пропускаю");
+                    errors.Add(L.F("{0}: лимит запросов, пропускаю", name));
                     continue;
                 }
             }
             double left = totalSec - total.Elapsed.TotalSeconds;
-            if (left < 1) { errors.Add("вышло общее время ожидания"); break; }
+            if (left < 1) { errors.Add(L.T("вышло общее время ожидания")); break; }
 
             try
             {
                 var result = await CallAsync(p, system, text, TimeSpan.FromSeconds(Math.Min(cfg.TimeoutSec, left)))
                     .ConfigureAwait(false);
                 result = Clean(result, text);
-                if (result.Length == 0) throw new Exception("пустой ответ");
-                if (result.Length > 2 * text.Length + 40) throw new Exception("ответ намного длиннее текста (модель начала болтать)");
+                if (result.Length == 0) throw new Exception(L.T("пустой ответ"));
+                if (result.Length > 2 * text.Length + 40) throw new Exception(L.T("ответ намного длиннее текста (модель начала болтать)"));
                 return (result, name);
             }
             catch (Exception e)
             {
                 string msg = e switch
                 {
-                    TaskCanceledException or OperationCanceledException => "не ответила вовремя",
+                    TaskCanceledException or OperationCanceledException => L.T("не ответила вовремя"),
                     HttpRequestException h => h.Message,
                     _ => e.Message,
                 };

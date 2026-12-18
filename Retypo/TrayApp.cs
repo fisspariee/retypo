@@ -19,6 +19,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _enabledItem;
     private readonly Icon _iconOn = MakeIcon(true), _iconOff = MakeIcon(false);
     private SettingsForm? _settings;
+    private AutoSwitch _auto = null!;
     private readonly Updater _updater;
     private readonly Timer _updateTimer = new();
     private Action? _balloonClick;
@@ -35,26 +36,32 @@ internal sealed class TrayApp : ApplicationContext
             // Keep a copy of the broken file first: the defaults saved later must not wipe the user's keys.
             var copy = AppConfig.BackUpBroken();
             cfg = new AppConfig();
-            configError = e.Message + (copy != null ? $" (копия сохранена: {System.IO.Path.GetFileName(copy)})" : "");
+            configError = e.Message + (copy != null ? L.F(" (копия сохранена: {0})", System.IO.Path.GetFileName(copy)) : "");
         }
         string? updatedTo = configError == null ? ApplyStartupChanges(cfg) : null;
+        L.Set(cfg.UiLanguage);
         Updater.CleanUp();
+        RefreshNotificationIcon();
 
         _fixer = new Fixer(cfg, Notify);
 
-        _enabledItem = new ToolStripMenuItem("Включено", null, (_, _) => ToggleEnabled()) { Checked = true };
+        _enabledItem = new ToolStripMenuItem(L.T("Включено"), null, (_, _) => ToggleEnabled()) { Checked = true, Tag = "Включено" };
         var menu = new ContextMenuStrip { Font = Theme.Body, Renderer = new FluentMenuRenderer(Theme.Current()), Padding = new Padding(0, 4, 0, 4) };
-        menu.Opening += (_, _) => menu.Renderer = new FluentMenuRenderer(Theme.Current()); // follow light/dark changes
-        var settingsItem = new ToolStripMenuItem("Настройки…", null, (_, _) => OpenSettings()) { Font = Theme.BodyStrong };
+        menu.Opening += (_, _) =>
+        {
+            menu.Renderer = new FluentMenuRenderer(Theme.Current()); // follow light/dark changes
+            foreach (ToolStripItem item in menu.Items) if (item.Tag is string ru) item.Text = L.T(ru); // and the language
+        };
+        var settingsItem = new ToolStripMenuItem(L.T("Настройки…"), null, (_, _) => OpenSettings()) { Font = Theme.BodyStrong, Tag = "Настройки…" };
         menu.Items.AddRange(new ToolStripItem[]
         {
             settingsItem,
             _enabledItem,
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Открыть config.json", null, (_, _) => Open(AppConfig.ConfigPath)),
-            new ToolStripMenuItem("Перечитать config.json", null, (_, _) => Reload()),
+            new ToolStripMenuItem(L.T("Открыть config.json"), null, (_, _) => Open(AppConfig.ConfigPath)) { Tag = "Открыть config.json" },
+            new ToolStripMenuItem(L.T("Перечитать config.json"), null, (_, _) => Reload()) { Tag = "Перечитать config.json" },
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Выход", null, (_, _) => Quit()),
+            new ToolStripMenuItem(L.T("Выход"), null, (_, _) => Quit()) { Tag = "Выход" },
         });
 
         _tray = new NotifyIcon { Icon = _iconOn, Visible = true, ContextMenuStrip = menu };
@@ -81,16 +88,20 @@ internal sealed class TrayApp : ApplicationContext
         _hotkeys.Pressed += id =>
         {
             if (id == IdFix) _ = _fixer.FixAsync();
-            else if (id == IdUndo) _ = _fixer.UndoAsync();
+            else if (id == IdUndo && !_auto.TryUndo()) _ = _fixer.UndoAsync();
         };
+        _auto = new AutoSwitch(() => _fixer.Config, () => _fixer.LayoutReady, () => _fixer.Enabled,
+            (_, word) => _fixer.Stats.AddLive(word.Length));
         var hkError = RegisterHotkeys();
 
         bool noKey = cfg.UseAi && !cfg.Providers.Any(p => p.Enabled && p.HasKey);
-        if (configError != null) Notify("Ошибка в config.json: " + configError, true);
+        if (configError != null) Notify(L.T("Ошибка в config.json: ") + configError, true);
         else if (hkError != null) Notify(hkError, true);
-        else if (updatedTo != null) Notify($"Retypo обновлён до версии {updatedTo} ✓", false);
-        else if (noKey) Notify("Нужен бесплатный ключ нейросети — открываю настройки. Раскладка уже исправляется.", false);
-        else Notify($"Работаю. Выделите текст и нажмите {Hotkey.Pretty(cfg.HotkeyFix)}", false);
+        else if (updatedTo != null) Notify(L.F("Retypo обновлён до версии {0} ✓", updatedTo), false);
+        else if (noKey) Notify(L.T("Нужен бесплатный ключ нейросети — открываю настройки. Раскладка уже исправляется."), false);
+        else Notify(cfg.LiveLayoutFix
+            ? L.F("Работаю. Раскладка исправляется при наборе, {0} исправит весь текст", Hotkey.Pretty(cfg.HotkeyFix))
+            : L.F("Работаю. Выделите текст и нажмите {0}", Hotkey.Pretty(cfg.HotkeyFix)), false);
         Log.Write("started");
 
         if (noKey && configError == null)
@@ -130,10 +141,23 @@ internal sealed class TrayApp : ApplicationContext
                         cfg.UpdateMode = UpdateModes.Normalize(line["update_mode=".Length..].Trim());
                         save = true;
                     }
+                    else if (line.StartsWith("ui_language=", StringComparison.Ordinal))
+                    {
+                        var lang = line["ui_language=".Length..].Trim();
+                        cfg.UiLanguage = lang is L.Ru or L.Uk or L.En ? lang : "";
+                        save = true;
+                    }
                 System.IO.File.Delete(setupFile);
             }
         }
         catch (Exception e) { Log.Write("setup.txt: " + e.Message); }
+
+        if (AppConfig.CreatedNew)
+        {
+            // First run: recognize the languages of the keyboard layouts installed in Windows (Shift+Alt list).
+            var installed = KeyMap.InstalledLanguages();
+            if (installed.Count >= 2 && installed.Contains("en")) { cfg.Languages = installed; save = true; }
+        }
 
         var now = Updater.Current.ToString(3);
         string? updated = cfg.LastVersion.Length > 0 && cfg.LastVersion != now ? now : null;
@@ -154,14 +178,14 @@ internal sealed class TrayApp : ApplicationContext
                 break;
             case Updater.Phase.Available when _announced != v && _settings == null:
                 _announced = v;
-                Notify($"Доступна новая версия Retypo {v}. Нажмите, чтобы обновить", false, () => OpenSettings(SettingsForm.PageAbout));
+                Notify(L.F("Доступна новая версия Retypo {0}. Нажмите, чтобы обновить", v), false, () => OpenSettings(SettingsForm.PageAbout));
                 break;
             case Updater.Phase.Ready when mode == UpdateModes.Auto:
                 if (Updater.CanInstallSilently && !_fixer.Busy && _settings == null) InstallUpdate();
                 else if (_announced != v)
                 {
                     _announced = v;
-                    Notify($"Обновление {v} скачано. Нажмите, чтобы установить", false, InstallUpdate);
+                    Notify(L.F("Обновление {0} скачано. Нажмите, чтобы установить", v), false, InstallUpdate);
                 }
                 break;
         }
@@ -171,7 +195,7 @@ internal sealed class TrayApp : ApplicationContext
     public void InstallUpdate()
     {
         if (_updater.Install()) Quit();
-        else if (_updater.Error != null) Notify("Обновление не установлено: " + _updater.Error, true);
+        else if (_updater.Error != null) Notify(L.T("Обновление не установлено: ") + _updater.Error, true);
     }
 
     private string? RegisterHotkeys()
@@ -183,15 +207,15 @@ internal sealed class TrayApp : ApplicationContext
             try
             {
                 if (!_hotkeys.Register(id, Hotkey.Parse(text)))
-                    errors.Add($"{Hotkey.Pretty(text)} уже занято другой программой");
+                    errors.Add(L.F("{0} уже занято другой программой", Hotkey.Pretty(text)));
             }
             catch (FormatException e) { errors.Add(e.Message); }
         }
-        return errors.Count > 0 ? "Горячая клавиша: " + string.Join("; ", errors) : null;
+        return errors.Count > 0 ? L.T("Горячая клавиша: ") + string.Join("; ", errors) : null;
     }
 
     private void UpdateTooltip() =>
-        _tray.Text = _fixer.Enabled ? $"Retypo — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" : "Retypo (выключен)";
+        _tray.Text = _fixer.Enabled ? $"Retypo — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" : L.T("Retypo (выключен)");
 
     private void Notify(string message, bool isError) => Notify(message, isError, null);
 
@@ -222,6 +246,8 @@ internal sealed class TrayApp : ApplicationContext
         // Changes are saved as you make them (like Windows Settings) and applied right away.
         _settings = new SettingsForm(_fixer.Config, cfg => _fixer.Reconfigure(cfg), () => _fixer.Enabled, SetEnabled, page,
                                      _fixer.Stats, Quit, _updater, InstallUpdate);
+        _settings.Reopen = OpenSettings; // after a language change
+        _settings.LiveIgnoreSource = () => new System.Collections.Generic.List<string>(_fixer.Config.LiveIgnoreWords);
         // While the window is in front the global hotkeys are off, so new ones can be recorded in it.
         // They come back as soon as you switch to another window, even if this one stays open.
         _settings.Activated += (_, _) => _hotkeys.UnregisterAll();
@@ -246,11 +272,11 @@ internal sealed class TrayApp : ApplicationContext
             var hkError = RegisterHotkeys();
             UpdateTooltip();
             int n = cfg.Providers.Count(p => p.Enabled && p.HasKey);
-            Notify(hkError ?? $"Настройки перечитаны, нейросетей с ключом: {n}", hkError != null);
+            Notify(hkError ?? L.F("Настройки перечитаны, нейросетей с ключом: {0}", n), hkError != null);
         }
         catch (Exception e)
         {
-            Notify("Ошибка в config.json: " + e.Message, true);
+            Notify(L.T("Ошибка в config.json: ") + e.Message, true);
         }
     }
 
@@ -263,12 +289,48 @@ internal sealed class TrayApp : ApplicationContext
     private void Quit()
     {
         _updateTimer.Stop();
+        _auto.Dispose();
+        _fixer.Stats.Save();
         foreach (var w in _waits) w.Unregister(null);
         _settings?.Close();
         _hotkeys.UnregisterAll();
         _tray.Visible = false;
         _tray.Dispose();
         ExitThread();
+    }
+
+    /// <summary>
+    /// Windows keeps a PNG of the tray app's icon for its notifications (HKCU\Software\Classes\AppUserModelId\
+    /// NotifyIconGeneratedAumid_*) and never refreshes it, so notifications kept showing the old logo after an update.
+    /// Drop our stale entries (name Retypo/FixIt, PNG older than this exe); Windows makes them again from the new icon.
+    /// </summary>
+    private static void RefreshNotificationIcon()
+    {
+        try
+        {
+            var exeTime = System.IO.File.GetLastWriteTimeUtc(Environment.ProcessPath!);
+            using var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\AppUserModelId", true);
+            if (root == null) return;
+            foreach (var name in root.GetSubKeyNames())
+            {
+                if (!name.StartsWith("NotifyIconGeneratedAumid_", StringComparison.Ordinal)) continue;
+                string? display, icon;
+                using (var k = root.OpenSubKey(name))
+                {
+                    display = k?.GetValue("DisplayName") as string;
+                    icon = k?.GetValue("IconUri") as string;
+                }
+                if (display is not ("Retypo" or "FixIt")) continue;
+                bool stale = icon == null || !System.IO.File.Exists(icon) || System.IO.File.GetLastWriteTimeUtc(icon) < exeTime;
+                if (!stale) continue;
+                if (icon != null && icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) &&
+                    System.IO.Path.GetFileName(icon).StartsWith("NotifyIconGeneratedAumid_", StringComparison.Ordinal))
+                    try { System.IO.File.Delete(icon); } catch { /* in use */ }
+                root.DeleteSubKeyTree(name, false);
+                Log.Write("notification icon cache refreshed");
+            }
+        }
+        catch (Exception e) { Log.Write("notification icon refresh: " + e.Message); }
     }
 
     /// <summary>The app logo (grey when disabled).</summary>

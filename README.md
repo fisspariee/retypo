@@ -1,8 +1,13 @@
-# Retypo — hotkey text fixer for Windows
+# Retypo — text fixer for Windows
 
-Select text (or just finish typing a line), press **Ctrl+Alt+F**, and the text is fixed in place:
-wrong keyboard layout (`ghbdtn` → `привет`, `руддщ` → `hello`), typos, punctuation and capital letters.
-Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts the original back.
+- **While you type:** a word typed in the wrong layout (`ghbdtn` → `привет`, `руддщ` → `hello`, `ghbdsn` → `привіт`)
+  is changed right after the space, and the keyboard layout is switched, like Punto Switcher. Works offline.
+- **With a hotkey:** press **Ctrl+Alt+F** to fix the selected text, or the whole text in the field if nothing is selected:
+  layout, typos, punctuation and capital letters (`превет кок дела што делаеш` → `Привет, как дела? Что делаешь?`).
+
+Russian, Ukrainian and English, also mixed in one message. **Ctrl+Alt+Z** puts the original back
+(also right after an automatic layout switch; that word is then never switched again).
+The interface is in Russian, Ukrainian or English.
 
 Written in C# (.NET 10, WinForms). One small `Retypo.exe` that lives in the tray, a 150 KB installer that downloads
 everything it needs, and signed automatic updates.
@@ -76,14 +81,16 @@ the first time: click **More info → Run anyway**.
 ## Settings window
 
 Click the tray icon (or tray menu → **Настройки…**). The window is a clean monochrome dashboard:
-soft grey background, white rounded cards, charcoal accents, light/dark theme. The interface is in Russian.
-Changes are saved and applied as you make them, there is no Save button.
+soft grey background, white rounded cards, charcoal accents, light/dark theme. The interface language follows Windows and can be changed on the **Основное / General** page
+(the installer also asks). Changes are saved and applied as you make them, there is no Save button.
 
 - **Обзор** — fixes today / all time, average time, success rate, a 7- or 30-day bar chart, hotkeys,
   the most used AI, and a table of recent fixes. Stats live in `stats.json` (in `%APPDATA%\Retypo`) and never contain your text,
   only the time, app name, provider, length and duration.
-- **Основное** — hotkeys (click the box and press a new combination), what to fix, capital letters,
-  languages, start with Windows, timeouts.
+- **Основное** — hotkeys (click the box and press a new combination), layout fix while typing,
+  what to fix, what to do when nothing is selected (whole text / line / nothing), capital letters,
+  languages, interface language, start with Windows, timeouts. On first run the text languages are taken from
+  the keyboard layouts installed in Windows.
 - **Нейросети** — the provider list in priority order: add from presets (Gemini, Groq, OpenRouter, any OpenAI-compatible API),
   click a row to paste a key, pick a model from the provider's list, test it with one click.
 - **Исключения** — apps where the hotkey does nothing; pick from running programs.
@@ -99,7 +106,8 @@ The previous Windows 11 style design is kept in the `design-win11` tag.
 ## How it works
 
 1. Hotkey → the selected text is copied (your clipboard is saved first and restored after).
-   If nothing is selected, the line up to the cursor is selected (Shift+Home).
+   If nothing is selected, the whole text in the field is taken (Ctrl+A, up to 4000 characters; in code editors
+   only the line up to the cursor). This can be changed to "line up to the cursor" or "do nothing".
 2. **Local layout fix**: each word is converted EN↔RU / EN↔UA if the converted word is a real word
    and the original isn't. Word frequencies come from the [wordfreq](https://github.com/rspeer/wordfreq)
    lists (en/ru/uk, embedded in the exe, ~20 MB of RAM).
@@ -137,6 +145,16 @@ If the file ever gets corrupted, Retypo keeps a copy (`config.broken-….json`) 
 | DeepSeek | — | No reliable free API tier (paid, but very cheap) — not included |
 
 Limits change often. `dotnet run --project Retypo.Tests -- --providers` shows which ones answer with your keys.
+
+### Layout fix while typing
+
+A low-level keyboard hook watches the letters of the current word, as keys (not text), only in text fields
+(checked through UI Automation; never in password fields, read-only fields or excluded apps).
+When you press space, the word is checked against the en/ru/uk word lists: if it isn't a real word in the
+current layout but is one in another enabled layout, it is erased and retyped, and that layout is switched on.
+Short words (2 letters) are switched only when the previous word was in that language. Words with digits,
+words after a mouse click or an arrow key, and anything typed with Ctrl/Alt are left alone.
+The typed words are kept only in memory, for the current word, and never saved or sent anywhere.
 
 ## Safety
 

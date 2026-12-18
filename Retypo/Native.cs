@@ -83,6 +83,28 @@ internal static class Native
 
     public static void SendChord(params ushort[] vks) => SendChord(1, vks);
 
+    private const uint KEYEVENTF_UNICODE = 0x4;
+
+    /// <summary>Types text as Unicode characters: works in any keyboard layout.</summary>
+    public static void SendText(string text)
+    {
+        var inputs = new INPUT[text.Length * 2];
+        int n = 0;
+        foreach (var ch in text)
+        {
+            if (ch == '\n' || ch == '\r') continue;
+            foreach (var up in new[] { false, true })
+                inputs[n++] = new INPUT
+                {
+                    type = INPUT_KEYBOARD,
+                    U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE | (up ? KEYEVENTF_KEYUP : 0) } },
+                };
+        }
+        if (n > 0) SendInput((uint)n, inputs, Marshal.SizeOf<INPUT>());
+    }
+
+    public const ushort VK_BACK = 0x08, VK_A = 0x41, VK_RIGHT = 0x27;
+
     private static bool IsDown(ushort vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     /// <summary>The user is still holding Ctrl+Alt from the hotkey: wait until they let go.</summary>

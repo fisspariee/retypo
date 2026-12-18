@@ -236,7 +236,7 @@ internal sealed class RecentTable : DashCard
     private List<FixRecord> _rows = new();
     public const int RowH = 50;
 
-    public RecentTable(Theme t) : base(t, "Последние исправления") { }
+    public RecentTable(Theme t) : base(t, L.T("Последние исправления")) { }
 
     public void SetRows(IEnumerable<FixRecord> rows)
     {
@@ -247,14 +247,14 @@ internal sealed class RecentTable : DashCard
 
     private static readonly (string title, float x)[] Columns =
     {
-        ("Когда", 0f), ("Программа", 0.2f), ("Нейросеть", 0.43f), ("Символов", 0.66f), ("Время", 0.77f), ("Статус", 0.88f),
+        (L.T("Когда"), 0f), (L.T("Программа"), 0.2f), (L.T("Нейросеть"), 0.43f), (L.T("Символов"), 0.66f), (L.T("Время"), 0.77f), (L.T("Статус"), 0.88f),
     };
 
     private static string When(DateTime t)
     {
         var today = DateTime.Now.Date;
-        if (t.Date == today) return "сегодня, " + t.ToString("HH:mm");
-        if (t.Date == today.AddDays(-1)) return "вчера, " + t.ToString("HH:mm");
+        if (t.Date == today) return L.T("сегодня, ") + t.ToString("HH:mm");
+        if (t.Date == today.AddDays(-1)) return L.T("вчера, ") + t.ToString("HH:mm");
         return t.ToString("d MMM, HH:mm", CultureInfo.GetCultureInfo("ru-RU"));
     }
 
@@ -271,7 +271,7 @@ internal sealed class RecentTable : DashCard
 
         if (_rows.Count == 0)
         {
-            TextRenderer.DrawText(g, "Пока пусто. Выделите текст в любой программе и нажмите горячую клавишу.", Body,
+            TextRenderer.DrawText(g, L.T("Пока пусто. Выделите текст в любой программе и нажмите горячую клавишу."), Body,
                 new Rectangle(left, y, w, S(RowH)), T.Muted, TextFormatFlags.VerticalCenter);
             return;
         }
@@ -283,16 +283,16 @@ internal sealed class RecentTable : DashCard
             var app = r.App.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? r.App[..^4] : r.App;
             if (app.Length > 0) app = char.ToUpperInvariant(app[0]) + app[1..];
             TextRenderer.DrawText(g, app.Length == 0 ? "—" : app, BodyStrong, Cell(1), T.Text, flags);
-            var prov = r.Provider == "local" ? "только раскладка" : r.Provider.Length == 0 ? "—" : r.Provider;
+            var prov = r.Provider == "local" ? L.T("только раскладка") : r.Provider.Length == 0 ? "—" : r.Provider;
             TextRenderer.DrawText(g, prov, Body, Cell(2), T.Text, flags);
             TextRenderer.DrawText(g, r.Chars.ToString(), Body, Cell(3), T.Text, flags);
-            TextRenderer.DrawText(g, r.Ms >= 1000 ? $"{r.Ms / 1000.0:0.0} с" : $"{r.Ms} мс", Body, Cell(4), T.Text, flags);
+            TextRenderer.DrawText(g, r.Ms >= 1000 ? L.F("{0:0.0} с", r.Ms / 1000.0) : L.F("{0} мс", r.Ms), Body, Cell(4), T.Text, flags);
 
             var (label, fill, fg) = r.Result switch
             {
-                "fixed" => ("Готово", T.Pill, Color.White),
-                "clean" => ("Без ошибок", T.Input, T.Text),
-                _ => ("Ошибка", T.Bad, Color.White),
+                "fixed" => (L.T("Готово"), T.Pill, Color.White),
+                "clean" => (L.T("Без ошибок"), T.Input, T.Text),
+                _ => (L.T("Ошибка"), T.Bad, Color.White),
             };
             var sz = TextRenderer.MeasureText(label, Caption);
             var pill = new Rectangle(Cell(5).X, y + (S(RowH) - S(26)) / 2, Math.Max(S(76), sz.Width + S(24)), S(26));

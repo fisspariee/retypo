@@ -81,9 +81,9 @@ internal sealed class ReleaseManifest
     public static ReleaseManifest Verify(byte[] manifest, byte[] signatureFile)
     {
         if (manifest.Length == 0 || manifest.Length > MaxManifestBytes)
-            throw new InvalidDataException("неверный размер описания релиза");
+            throw new InvalidDataException(L.T("неверный размер описания релиза"));
         if (!VerifySignature(manifest, DecodeSignature(signatureFile)))
-            throw new InvalidDataException("подпись релиза не совпадает — файл подделан или повреждён");
+            throw new InvalidDataException(L.T("подпись релиза не совпадает — файл подделан или повреждён"));
         var m = Parse(Encoding.UTF8.GetString(manifest));
         m.RawManifest = manifest;
         m.RawSignature = signatureFile;
@@ -123,7 +123,7 @@ internal sealed class ReleaseManifest
             if (line.Length == 0) continue;
             if (!header)
             {
-                if (line != Header) throw new InvalidDataException("неизвестный формат описания релиза");
+                if (line != Header) throw new InvalidDataException(L.T("неизвестный формат описания релиза"));
                 header = true;
                 continue;
             }
@@ -137,12 +137,12 @@ internal sealed class ReleaseManifest
                 case "file" when p.Length == 4:
                     if (Array.IndexOf(AllowedFiles, p[1]) < 0) break; // a future file this version doesn't know: skip it
                     long size = long.Parse(p[2], CultureInfo.InvariantCulture);
-                    if (size <= 0 || size > MaxFileBytes || !IsSha256(p[3])) throw new InvalidDataException("неверная строка файла");
+                    if (size <= 0 || size > MaxFileBytes || !IsSha256(p[3])) throw new InvalidDataException(L.T("неверная строка файла"));
                     m.Files.Add(new ReleaseFile { Name = p[1], Size = size, Sha256 = p[3].ToLowerInvariant() });
                     break;
             }
         }
-        if (!version || m.Find(AppExe) == null) throw new InvalidDataException("в описании релиза нет версии или Retypo.exe");
+        if (!version || m.Find(AppExe) == null) throw new InvalidDataException(L.T("в описании релиза нет версии или Retypo.exe"));
         return m;
     }
 
@@ -160,9 +160,9 @@ internal sealed class ReleaseManifest
     public static void CheckFile(ReleaseFile f, string path)
     {
         var len = new FileInfo(path).Length;
-        if (len != f.Size) throw new InvalidDataException(f.Name + ": размер не совпадает");
+        if (len != f.Size) throw new InvalidDataException(f.Name + L.T(": размер не совпадает"));
         if (!string.Equals(Sha256OfFile(path), f.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException(f.Name + ": контрольная сумма не совпадает");
+            throw new InvalidDataException(f.Name + L.T(": контрольная сумма не совпадает"));
     }
 
     public static string Sha256OfFile(string path)

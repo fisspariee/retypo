@@ -1,3 +1,4 @@
+using Retypo;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -53,7 +54,8 @@ internal static class Sys
     public static string UserDataDir => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppName);
     public static string UserCacheDir => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
 
-    public static InstalledInfo? FindInstalled()
+    /// <summary>The installed copy (machine first). With <paramref name="atDir"/>: only the one installed in that folder.</summary>
+    public static InstalledInfo? FindInstalled(string? atDir = null)
     {
         foreach (var (hive, scope) in new[] { (Registry.LocalMachine, Scope.Machine), (Registry.CurrentUser, Scope.User) })
         {
@@ -62,7 +64,8 @@ internal static class Sys
                 using (var k = RegistryKey.OpenBaseKey(hive == Registry.LocalMachine ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, RegistryView.Registry64)
                            .OpenSubKey(UninstallKey))
                 {
-                    if (k?.GetValue("InstallLocation") is string dir && dir.Length > 0)
+                    if (k?.GetValue("InstallLocation") is string dir && dir.Length > 0 &&
+                        (atDir == null || string.Equals(dir.TrimEnd('\\'), atDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
                         return new InstalledInfo { Scope = scope, Dir = dir.TrimEnd('\\'), Version = k.GetValue("DisplayVersion") as string ?? "" };
                 }
             }
@@ -84,8 +87,10 @@ internal static class Sys
             k.SetValue("Publisher", Publisher);
             k.SetValue("DisplayIcon", System.IO.Path.Combine(dir, Retypo.Updates.ReleaseManifest.AppExe) + ",0");
             k.SetValue("InstallLocation", dir);
-            k.SetValue("UninstallString", $"\"{setup}\" --uninstall");
-            k.SetValue("QuietUninstallString", $"\"{setup}\" --uninstall --quiet");
+            // Name the folder and scope: with both a per-user and an all-users copy, each entry removes only its own.
+            var target = $"--dir \"{dir.TrimEnd('\\')}\" --scope {(s == Scope.Machine ? "machine" : "user")}";
+            k.SetValue("UninstallString", $"\"{setup}\" --uninstall {target}");
+            k.SetValue("QuietUninstallString", $"\"{setup}\" --uninstall {target} --quiet");
             k.SetValue("URLInfoAbout", "https://github.com/" + Retypo.Updates.ReleaseManifest.Repo);
             k.SetValue("HelpLink", "https://github.com/" + Retypo.Updates.ReleaseManifest.Repo);
             k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
@@ -189,19 +194,19 @@ internal static class Sys
     /// <summary>Is the folder a sensible place to install into?</summary>
     public static string? CheckDir(string dir)
     {
-        if (dir.Length < 4 || !System.IO.Path.IsPathRooted(dir)) return "Укажите полный путь к папке, например C:\\Program Files\\Retypo";
-        if (dir.IndexOfAny(System.IO.Path.GetInvalidPathChars()) >= 0) return "В пути есть недопустимые символы";
+        if (dir.Length < 4 || !System.IO.Path.IsPathRooted(dir)) return L.T("Укажите полный путь к папке, например C:\\Program Files\\Retypo");
+        if (dir.IndexOfAny(System.IO.Path.GetInvalidPathChars()) >= 0) return L.T("В пути есть недопустимые символы");
         var full = System.IO.Path.GetFullPath(dir).TrimEnd('\\');
-        if (full.Length <= 3) return "Нельзя ставить в корень диска — выберите папку";
+        if (full.Length <= 3) return L.T("Нельзя ставить в корень диска — выберите папку");
         foreach (var bad in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.System, Environment.SpecialFolder.ProgramFiles,
                      Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.DesktopDirectory })
             if (string.Equals(full, Environment.GetFolderPath(bad).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                return "Это системная папка — выберите отдельную папку для Retypo";
+                return L.T("Это системная папка — выберите отдельную папку для Retypo");
         if (Directory.Exists(full))
         {
             var files = Directory.GetFileSystemEntries(full);
             bool ours = File.Exists(System.IO.Path.Combine(full, Retypo.Updates.ReleaseManifest.AppExe));
-            if (files.Length > 0 && !ours) return "Папка не пустая — выберите пустую или новую папку";
+            if (files.Length > 0 && !ours) return L.T("Папка не пустая — выберите пустую или новую папку");
         }
         return null;
     }
@@ -215,7 +220,7 @@ internal static class Sys
         catch { return -1; }
     }
 
-    public static string Mb(long bytes) => (bytes / 1048576.0).ToString(bytes < 10 * 1048576 ? "0.0" : "0") + " МБ";
+    public static string Mb(long bytes) => (bytes / 1048576.0).ToString(bytes < 10 * 1048576 ? "0.0" : "0") + L.T(" МБ");
 }
 
 /// <summary>Creates .lnk shortcuts through the shell's IShellLink.</summary>

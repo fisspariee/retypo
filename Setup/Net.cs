@@ -1,3 +1,4 @@
+using Retypo;
 using System;
 using System.IO;
 using System.Net;
@@ -33,9 +34,9 @@ internal static class Net
         using (var resp = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
         {
             if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode} ({url})");
-            if (resp.Content.Headers.ContentLength > max) throw new InvalidDataException("ответ слишком большой");
+            if (resp.Content.Headers.ContentLength > max) throw new InvalidDataException(L.T("ответ слишком большой"));
             var bytes = await resp.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            if (bytes.Length > max) throw new InvalidDataException("ответ слишком большой");
+            if (bytes.Length > max) throw new InvalidDataException(L.T("ответ слишком большой"));
             return bytes;
         }
     }
@@ -49,8 +50,8 @@ internal static class Net
             if (!resp.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {(int)resp.StatusCode} ({url})");
             long total = resp.Content.Headers.ContentLength ?? expected;
             if (expected > 0 && resp.Content.Headers.ContentLength is long len && len != expected)
-                throw new InvalidDataException("размер файла на сервере не совпадает");
-            if (total > max) throw new InvalidDataException("файл слишком большой");
+                throw new InvalidDataException(L.T("размер файла на сервере не совпадает"));
+            if (total > max) throw new InvalidDataException(L.T("файл слишком большой"));
             using (var src = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false))
             using (var dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
             {
@@ -60,7 +61,7 @@ internal static class Net
                 while ((n = await src.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false)) > 0)
                 {
                     got += n;
-                    if (got > max || (expected > 0 && got > expected)) throw new InvalidDataException("файл больше ожидаемого");
+                    if (got > max || (expected > 0 && got > expected)) throw new InvalidDataException(L.T("файл больше ожидаемого"));
                     await dst.WriteAsync(buf, 0, n, ct).ConfigureAwait(false);
                     progress(got, total);
                 }
@@ -70,7 +71,7 @@ internal static class Net
 
     private static void Require(string url)
     {
-        if (!ReleaseManifest.IsAllowedUrl(url)) throw new InvalidDataException("разрешены только HTTPS-ссылки");
+        if (!ReleaseManifest.IsAllowedUrl(url)) throw new InvalidDataException(L.T("разрешены только HTTPS-ссылки"));
     }
 
     /// <summary>Downloads and checks the signed description of the latest Retypo release.</summary>
@@ -117,15 +118,15 @@ internal static class DotNet
         var json = System.Text.Encoding.UTF8.GetString(await Net.GetBytesAsync(MetadataUrl, 16 * 1024 * 1024, ct).ConfigureAwait(false));
         // Releases are listed newest first; the first entry for this file is the latest one.
         var obj = Regex.Match(json, "\\{[^{}]*\"name\"\\s*:\\s*\"" + Regex.Escape(FileName) + "\"[^{}]*\\}");
-        if (!obj.Success) throw new InvalidDataException("не нашёл .NET Desktop Runtime в списке Microsoft");
+        if (!obj.Success) throw new InvalidDataException(L.T("не нашёл .NET Desktop Runtime в списке Microsoft"));
         var url = Regex.Match(obj.Value, "\"url\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
         var hash = Regex.Match(obj.Value, "\"hash\"\\s*:\\s*\"([0-9a-fA-F]{128})\"").Groups[1].Value;
         var ver = Regex.Match(url, "/(\\d+\\.\\d+\\.\\d+)/").Groups[1].Value;
         if (!url.StartsWith("https://builds.dotnet.microsoft.com/", StringComparison.OrdinalIgnoreCase) &&
             !url.StartsWith("https://dotnetcli.azureedge.net/", StringComparison.OrdinalIgnoreCase) &&
             !url.StartsWith("https://download.visualstudio.microsoft.com/", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("неожиданный адрес загрузки .NET: " + url);
-        if (hash.Length != 128) throw new InvalidDataException("нет контрольной суммы .NET");
+            throw new InvalidDataException(L.T("неожиданный адрес загрузки .NET: ") + url);
+        if (hash.Length != 128) throw new InvalidDataException(L.T("нет контрольной суммы .NET"));
         return new Download { Url = url, Sha512 = hash.ToLowerInvariant(), Version = ver };
     }
 
@@ -135,7 +136,7 @@ internal static class DotNet
         string sha;
         using (var s = File.OpenRead(path))
         using (var h = SHA512.Create()) sha = ReleaseManifest.Hex(h.ComputeHash(s));
-        if (!string.Equals(sha, d.Sha512, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(".NET: контрольная сумма не совпадает");
+        if (!string.Equals(sha, d.Sha512, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(L.T(".NET: контрольная сумма не совпадает"));
         Authenticode.RequireMicrosoft(path);
     }
 }
@@ -194,9 +195,9 @@ internal static class Authenticode
 
     public static void RequireMicrosoft(string path)
     {
-        if (!IsTrusted(path)) throw new InvalidDataException("у установщика .NET нет действительной цифровой подписи");
+        if (!IsTrusted(path)) throw new InvalidDataException(L.T("у установщика .NET нет действительной цифровой подписи"));
         var subject = new X509Certificate2(X509Certificate.CreateFromSignedFile(path)).Subject;
         if (subject.IndexOf("O=Microsoft Corporation", StringComparison.OrdinalIgnoreCase) < 0)
-            throw new InvalidDataException("установщик .NET подписан не Microsoft: " + subject);
+            throw new InvalidDataException(L.T("установщик .NET подписан не Microsoft: ") + subject);
     }
 }

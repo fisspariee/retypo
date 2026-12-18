@@ -1,0 +1,29 @@
+RETYPO LICENSE AGREEMENT
+
+Please read this agreement before installing. By installing or using Retypo you agree to its terms.
+
+1. What the program is
+Retypo is a free Windows program that fixes the wrong keyboard layout as you type and, with a hotkey, also typos and punctuation in text.
+
+2. Right to use
+You may install and use Retypo for free on any number of your computers, for personal and work purposes. You may not present the program as your own, sell it, or distribute modified copies under the Retypo name.
+
+3. Your text and third-party services
+The layout fix works on your computer without the internet. To fix typos and punctuation, the text you fix is sent to the AI service you choose and connect with your own key (for example Google Gemini, Groq or OpenRouter). These services process the text under their own rules; free tiers may use requests to improve their models. Do not use Retypo on passwords, card numbers or other secret data. The program does not work in password fields.
+
+4. What data the program keeps
+Settings, AI keys and statistics (the number of fixes, without the text itself) are kept only on your computer, in the %APPDATA%\Retypo folder. The words you type are not stored or sent anywhere. The developer collects no data: there is no telemetry and no advertising. When checking for updates the program contacts GitHub and sends nothing but a normal download request.
+
+5. Updates
+The program can check for, download and install updates from GitHub. Every update is signed by the developer and its digital signature is checked before installing. Update behavior can be changed or turned off in the settings.
+
+6. No warranty
+The program is provided "as is", without any warranty. The developer is not liable for wrong corrections, data loss or other damage resulting from using the program. Check important text before sending it. The last fix can be undone with Ctrl+Alt+Z.
+
+7. Third-party components
+The layout fix uses the wordfreq frequency lists (Robyn Speer), licensed under CC BY-SA 4.0. The program runs on Microsoft .NET, which the installer downloads from Microsoft's website if needed.
+
+8. Uninstalling
+Retypo can be removed in Windows Settings → Apps. When uninstalling you can also erase your settings and keys.
+
+If you do not agree with these terms, click "Cancel" and do not install the program.

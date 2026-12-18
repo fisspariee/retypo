@@ -95,6 +95,12 @@ if (ii >= 0 && ii + 1 < args.Length)
     return 0;
 }
 
+if (args.Contains("--live-tests")) return LiveTests.Run() == 0 ? 0 : 1;
+if (args.Contains("--scroll-test")) return Screens.ScrollTest() == 0 ? 0 : 1;
+
+int li = Array.IndexOf(args, "--lang");
+Retypo.L.Set(li >= 0 && li + 1 < args.Length ? args[li + 1] : "ru");
+
 int si = Array.IndexOf(args, "--screens");
 if (si >= 0 && si + 1 < args.Length) Screens.Render(args[si + 1], configPath);
 

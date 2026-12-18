@@ -14,6 +14,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        L.Set(null); // like Windows until the config is read
         using var mutex = new Mutex(false, @"Local\Retypo-hotkey-text-fixer");
         bool first;
         // Right after an update the old copy may still be closing: wait for it a little.
@@ -23,7 +24,7 @@ internal static class Program
         {
             // Already running: open its window instead of starting a second copy.
             try { using var show = EventWaitHandle.OpenExisting(ShowEventName); show.Set(); }
-            catch { MessageBox.Show("Retypo уже запущен: его значок в трее, возле часов.", "Retypo"); }
+            catch { MessageBox.Show(L.T("Retypo уже запущен: его значок в трее, возле часов."), "Retypo"); }
             return;
         }
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);

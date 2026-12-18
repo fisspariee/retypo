@@ -1,3 +1,4 @@
+using Retypo;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -21,6 +22,7 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Log.Write("start: " + string.Join(" ", args));
+        L.Set(Arg(args, "--lang") ?? InstalledLanguage());
         try
         {
             if (Has(args, "--apply-update")) return Update(args);
@@ -45,14 +47,21 @@ internal static class Program
                 try { e.ApplyUpdateAsync(Arg(args, "--test-apply-update") ?? "", 0).GetAwaiter().GetResult(); Log.Write("TEST UPDATE OK " + e.InstalledVersion); return 0; }
                 catch (Exception ex) { Log.Write("TEST UPDATE REFUSED " + ex.Message); return 1; }
             }
-            var wizard = new SetupForm(SetupForm.Mode.Install);
-            Application.Run(wizard);
-            return wizard.ResultCode;
+            string? lang = null;
+            while (true)
+            {
+                var wizard = new SetupForm(SetupForm.Mode.Install, lang: lang);
+                Application.Run(wizard);
+                if (wizard.RestartLanguage == null) return wizard.ResultCode;
+                lang = wizard.RestartLanguage; // the user picked another language: same wizard, new texts
+                L.Set(lang);
+            }
         }
         catch (Exception e)
         {
             Log.Write("FATAL " + e);
-            MessageBox.Show("Ошибка установщика: " + e.Message + "\r\n\r\nЖурнал: " + Log.Path, "Retypo", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (Array.Exists(args, a => a == "--screens" || a.StartsWith("--test-", StringComparison.Ordinal))) return 1; // no window in test runs
+            MessageBox.Show(L.T("Ошибка установщика: ") + e.Message + L.T("\r\n\r\nЖурнал: ") + Log.Path, "Retypo", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -92,6 +101,19 @@ internal static class Program
         catch (Exception ex) { Log.Write("TEST RUNTIME FAILED " + ex); return 1; }
     }
 
+    /// <summary>Interface language Retypo already uses (for uninstall and updates), else like Windows.</summary>
+    private static string? InstalledLanguage()
+    {
+        try
+        {
+            var path = Path.Combine(Sys.UserDataDir, "config.json");
+            if (!File.Exists(path)) return null;
+            var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(path), "\"ui_language\"\\s*:\\s*\"(ru|uk|en)\"");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+        catch { return null; }
+    }
+
     private static bool Has(string[] args, string a) => Array.IndexOf(args, a) >= 0;
 
     private static string? Arg(string[] args, string a)
@@ -113,7 +135,8 @@ internal static class Program
 
     private static int Uninstall(string[] args)
     {
-        var info = Sys.FindInstalled();
+        // The copy this uninstaller belongs to (its own folder) wins: never remove another install by mistake.
+        var info = Sys.FindInstalled(AppDomain.CurrentDomain.BaseDirectory) ?? Sys.FindInstalled();
         var dir = (Arg(args, "--dir") ?? info?.Dir ?? AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\');
         var scope = Arg(args, "--scope") switch { "user" => Scope.User, "machine" => Scope.Machine, _ => info?.Scope ?? Scope.Machine };
         bool quiet = Has(args, "--quiet");

@@ -217,6 +217,18 @@ internal sealed class StackPanel : Panel
         SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
     }
 
+    /// <summary>Dark scroll bar to match the dark theme.</summary>
+    public bool DarkScrollBar { get; set; }
+
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr hwnd, string? app, string? idList);
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (DarkScrollBar) try { SetWindowTheme(Handle, "DarkMode_Explorer", null); } catch { /* older Windows */ }
+    }
+
     protected override void OnLayout(LayoutEventArgs levent)
     {
         int width = ClientSize.Width - Padding.Horizontal;
@@ -231,6 +243,7 @@ internal sealed class StackPanel : Panel
             y += c.Margin.Vertical + h + Gap;
         }
         AutoScrollMinSize = new Size(0, y - AutoScrollPosition.Y + Padding.Bottom);
+        base.OnLayout(levent); // shows or hides the scroll bar; without it the page never scrolled
     }
 }
 
@@ -467,7 +480,7 @@ internal sealed class HotkeyBox : TextBox
     protected override void OnEnter(EventArgs e)
     {
         base.OnEnter(e);
-        Text = "Нажмите сочетание…";
+        Text = L.T("Нажмите сочетание…");
     }
 
     protected override void OnLeave(EventArgs e)
@@ -498,14 +511,14 @@ internal sealed class HotkeyBox : TextBox
 
         if (key is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LWin or Keys.RWin or Keys.None)
         {
-            Text = mods.Count > 0 ? Hotkey.Pretty(string.Join("+", mods)) + "+…" : "Нажмите сочетание…";
+            Text = mods.Count > 0 ? Hotkey.Pretty(string.Join("+", mods)) + "+…" : L.T("Нажмите сочетание…");
             return;
         }
         var name = KeyName(key);
         bool isF = key is >= Keys.F1 and <= Keys.F24;
         if (name == null || (mods.Count == 0 && !isF) || (mods.Count == 1 && mods[0] == "shift" && !isF))
         {
-            Text = "Нужен Ctrl, Alt или Win + клавиша";
+            Text = L.T("Нужен Ctrl, Alt или Win + клавиша");
             return;
         }
         mods.Add(name);

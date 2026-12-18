@@ -153,6 +153,39 @@ public sealed class LayoutFixer
         return best;
     }
 
+    // ------------------------------------------------------------ live (while typing)
+    /// <summary>Is this a known word in that language (common enough not to be a typo)?</summary>
+    public bool IsWord(string word, string lang) => Score(word, lang) >= MinScore;
+
+    /// <summary>
+    /// One word just finished with a space. <paramref name="typed"/> is what appeared on screen in layout
+    /// <paramref name="lang"/>; <paramref name="candidates"/> is what the same keys type in the other layouts.
+    /// Stricter than <see cref="Fix"/>: a wrong switch while typing is worse than a missed one.
+    /// </summary>
+    public (string text, string lang)? FixLive(string typed, string lang, IEnumerable<(string text, string lang)> candidates, string? prevLang)
+    {
+        int letters = Letters(typed);
+        if (typed.Any(char.IsDigit)) return null;
+        double orig = Score(typed, lang);
+        if (orig >= (letters >= 3 ? 3.0 : 4.5)) return null; // a normal word as typed
+        (string text, string lang, double s)? best = null;
+        foreach (var (text, l) in candidates)
+        {
+            if (!_langs.Contains(l)) continue;
+            double s = Score(text, l) + (l == prevLang ? MajorityBonus : 0);
+            if (best == null || s > best.Value.s) best = (text, l, s);
+        }
+        if (best == null) return null;
+        var (bt, bl, bs) = best.Value;
+        if (Math.Max(letters, Letters(bt)) < 2) return null;
+        if (bl == prevLang) bs -= MajorityBonus;
+        letters = Math.Max(letters, Letters(bt)); // "lj,hsq" (5 letters) is "добрый" (6)
+        bool ok = letters >= 3
+            ? bs >= 2.5 && bs >= orig + 1.5
+            : prevLang == bl && bs >= 4.5 && bs >= orig + 2.5; // "yf" → "на" only after another word in that language
+        return ok ? (bt, bl) : null;
+    }
+
     // ------------------------------------------------------------ main
     public string Fix(string text)
     {

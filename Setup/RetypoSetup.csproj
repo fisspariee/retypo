@@ -13,7 +13,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>RetypoSetup</RootNamespace>
     <AssemblyName>RetypoSetup</AssemblyName>
-    <Version>2.4.0</Version>
+    <Version>2.5.0</Version>
     <Product>Retypo</Product>
     <Description>Retypo installer</Description>
     <ApplicationIcon>..\Retypo\app.ico</ApplicationIcon>
@@ -28,6 +28,9 @@
     <Reference Include="System.Net.Http" />
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
     <EmbeddedResource Include="License.txt" LogicalName="License.txt" />
+    <EmbeddedResource Include="License.uk.txt" LogicalName="License.uk.txt" WithCulture="false" />
+    <EmbeddedResource Include="License.en.txt" LogicalName="License.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="..\Shared\strings.tsv" LogicalName="strings.tsv" />
   </ItemGroup>
 
 </Project>

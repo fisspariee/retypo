@@ -62,6 +62,19 @@ internal sealed class Stats
         if (r.Provider.Length > 0) ByProvider[r.Provider] = ByProvider.GetValueOrDefault(r.Provider) + 1;
     }
 
+    private DateTime _lastLiveSave;
+
+    /// <summary>A word switched while typing: counted in the totals, but not listed among recent fixes.</summary>
+    public void AddLive(int chars)
+    {
+        Total++;
+        TotalChars += chars;
+        var day = DateTime.Now.ToString("yyyy-MM-dd");
+        Daily[day] = Daily.GetValueOrDefault(day) + 1;
+        ByProvider["local"] = ByProvider.GetValueOrDefault("local") + 1;
+        if (DateTime.Now - _lastLiveSave > TimeSpan.FromSeconds(30)) { _lastLiveSave = DateTime.Now; Save(); }
+    }
+
     public int OnDay(DateTime day) => Daily.GetValueOrDefault(day.ToString("yyyy-MM-dd"));
 
     /// <summary>Average time of successful AI fixes among the recent ones, in seconds.</summary>
@@ -91,7 +104,7 @@ internal sealed class Stats
             int n = d == 0 ? 9 : rnd.Next(3, 26);
             for (int i = 0; i < n; i++)
             {
-                var t = now.Date.AddDays(-d).AddMinutes(rnd.Next(8 * 60, d == 0 ? (int)now.TimeOfDay.TotalMinutes + 1 : 23 * 60));
+                var t = now.Date.AddDays(-d).AddMinutes((d == 0 ? rnd.Next(0, (int)now.TimeOfDay.TotalMinutes + 1) : rnd.Next(8 * 60, 23 * 60)));
                 var p = providers[rnd.Next(providers.Length)];
                 var result = rnd.Next(30) == 0 ? "error" : rnd.Next(12) == 0 ? "clean" : "fixed";
                 s.Add(new FixRecord

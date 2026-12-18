@@ -1,3 +1,4 @@
+using Retypo;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -15,9 +16,11 @@ internal sealed class InstallOptions
     public string Dir = Sys.DefaultDir(Scope.Machine);
     public bool Desktop = true, Autostart = true, Run = true;
     public string UpdateMode = "ask";
+    /// <summary>Interface language picked in the installer ("" = like Windows).</summary>
+    public string Lang = "";
 
     public string ToArgs() =>
-        $"--dir \"{Dir.TrimEnd('\\')}\" --scope {(Scope == Scope.Machine ? "machine" : "user")} --desktop {(Desktop ? 1 : 0)} --update {UpdateMode}";
+        $"--dir \"{Dir.TrimEnd('\\')}\" --scope {(Scope == Scope.Machine ? "machine" : "user")} --desktop {(Desktop ? 1 : 0)} --update {UpdateMode}" + (Lang.Length > 0 ? " --lang " + Lang : "");
 
     public static InstallOptions Parse(string[] args)
     {
@@ -30,6 +33,7 @@ internal sealed class InstallOptions
                 case "--scope": o.Scope = args[++i] == "user" ? Scope.User : Scope.Machine; break;
                 case "--desktop": o.Desktop = args[++i] == "1"; break;
                 case "--update": o.UpdateMode = args[++i] is "auto" or "off" ? args[i] : "ask"; break;
+                case "--lang": o.Lang = args[++i] is "ru" or "uk" or "en" ? args[i] : ""; break;
             }
         }
         return o;
@@ -44,19 +48,19 @@ internal sealed class Engine
     /// <summary>Overall percent of the current step's download (0..100).</summary>
     public Action<int> Percent = _ => { };
 
-    public static readonly string[] InstallSteps =
+    public static string[] InstallSteps => new[]
     {
-        "Последняя версия Retypo", ".NET 10 Desktop Runtime", "Скачиваю Retypo", "Устанавливаю в папку", "Ярлыки и меню «Пуск»",
+        L.T("Последняя версия Retypo"), ".NET 10 Desktop Runtime", L.T("Скачиваю Retypo"), L.T("Устанавливаю в папку"), L.T("Ярлыки и меню «Пуск»"),
     };
 
-    public static readonly string[] UninstallSteps =
+    public static string[] UninstallSteps => new[]
     {
-        "Закрываю Retypo", "Удаляю файлы программы", "Удаляю ярлыки и записи Windows", "Удаляю настройки и ключи",
+        L.T("Закрываю Retypo"), L.T("Удаляю файлы программы"), L.T("Удаляю ярлыки и записи Windows"), L.T("Удаляю настройки и ключи"),
     };
 
-    public static readonly string[] UpdateSteps =
+    public static string[] UpdateSteps => new[]
     {
-        "Проверяю подпись обновления", "Закрываю Retypo", "Заменяю файлы", "Запускаю новую версию",
+        L.T("Проверяю подпись обновления"), L.T("Закрываю Retypo"), L.T("Заменяю файлы"), L.T("Запускаю новую версию"),
     };
 
     public string? InstalledVersion { get; private set; }
@@ -74,13 +78,13 @@ internal sealed class Engine
             // 0. Signed release description
             Step(0, StepList.State.Running, null);
             var m = await Net.LatestReleaseAsync(ct).ConfigureAwait(false);
-            Step(0, StepList.State.Done, $"версия {m.Version.ToString(3)}, подпись разработчика верна");
+            Step(0, StepList.State.Done, L.F("версия {0}, подпись разработчика верна", m.Version.ToString(3)));
             Log.Write("release " + m.Version.ToString(3));
 
             // 1. .NET runtime
             step = 1;
-            Step(1, StepList.State.Running, "проверяю…");
-            if (DotNet.IsInstalled()) Step(1, StepList.State.Skipped, "уже установлен");
+            Step(1, StepList.State.Running, L.T("проверяю…"));
+            if (DotNet.IsInstalled()) Step(1, StepList.State.Skipped, L.T("уже установлен"));
             else await InstallRuntimeAsync(work, ct).ConfigureAwait(false);
 
             // 2. Download Retypo
@@ -99,12 +103,12 @@ internal sealed class Engine
                     if (pct == last) return;
                     last = pct;
                     Percent(pct);
-                    Step(2, StepList.State.Running, $"{Sys.Mb(before + got)} из {Sys.Mb(total)}");
+                    Step(2, StepList.State.Running, L.F("{0} из {1}", Sys.Mb(before + got), Sys.Mb(total)));
                 }, ct).ConfigureAwait(false);
                 ReleaseManifest.CheckFile(f, part);
                 done += f.Size;
             }
-            Step(2, StepList.State.Done, $"{Sys.Mb(total)}, контрольные суммы совпали");
+            Step(2, StepList.State.Done, L.F("{0}, контрольные суммы совпали", Sys.Mb(total)));
 
             // 3. Copy into the folder (from here on, no cancelling)
             step = 3;
@@ -121,7 +125,7 @@ internal sealed class Engine
             step = 4;
             Step(4, StepList.State.Running, null);
             var exe = Path.Combine(o.Dir, ReleaseManifest.AppExe);
-            ShellLink.Create(Path.Combine(Sys.StartMenuDir(o.Scope), "Retypo.lnk"), exe, "Исправляет раскладку, опечатки и пунктуацию");
+            ShellLink.Create(Path.Combine(Sys.StartMenuDir(o.Scope), "Retypo.lnk"), exe, L.T("Исправляет раскладку, опечатки и пунктуацию"));
             var desk = Path.Combine(Sys.DesktopDir(o.Scope), "Retypo.lnk");
             if (o.Desktop) ShellLink.Create(desk, exe, "Retypo");
             else if (File.Exists(desk)) File.Delete(desk);
@@ -157,7 +161,7 @@ internal sealed class Engine
         try
         {
             Directory.CreateDirectory(Sys.UserDataDir);
-            File.WriteAllText(Path.Combine(Sys.UserDataDir, "setup.txt"), "update_mode=" + o.UpdateMode + "\n");
+            File.WriteAllText(Path.Combine(Sys.UserDataDir, "setup.txt"), "update_mode=" + o.UpdateMode + "\n" + (o.Lang.Length > 0 ? "ui_language=" + o.Lang + "\n" : ""));
         }
         catch (Exception e) { Log.Write("setup.txt: " + e.Message); }
     }
@@ -173,11 +177,11 @@ internal sealed class Engine
             if (pct == last) return;
             last = pct;
             if (total > 0) Percent(pct);
-            Step(1, StepList.State.Running, total > 0 ? $"скачиваю {Sys.Mb(got)} из {Sys.Mb(total)}" : $"скачиваю {Sys.Mb(got)}");
+            Step(1, StepList.State.Running, total > 0 ? L.F("скачиваю {0} из {1}", Sys.Mb(got), Sys.Mb(total)) : L.F("скачиваю {0}", Sys.Mb(got)));
         }, ct).ConfigureAwait(false);
-        Step(1, StepList.State.Running, "проверяю подпись Microsoft…");
+        Step(1, StepList.State.Running, L.T("проверяю подпись Microsoft…"));
         DotNet.Verify(path, d);
-        Step(1, StepList.State.Running, $"устанавливаю {d.Version}…");
+        Step(1, StepList.State.Running, L.F("устанавливаю {0}…", d.Version));
         int code = await Task.Run(() =>
         {
             var psi = new ProcessStartInfo(path, "/install /quiet /norestart") { UseShellExecute = true };
@@ -193,10 +197,10 @@ internal sealed class Engine
             catch (Win32Exception e) when (e.NativeErrorCode == 1223) { return 1602; }
         }, ct).ConfigureAwait(false);
         Log.Write(".NET installer exit code " + code);
-        if (code == 1602) throw new OperationCanceledException("Установка .NET отменена — без него Retypo не запустится");
-        if (code != 0 && code != 3010 && code != 1641) throw new InvalidOperationException($"установщик .NET завершился с кодом {code}");
-        if (!DotNet.IsInstalled()) throw new InvalidOperationException(".NET не появился после установки");
-        Step(1, StepList.State.Done, $"установлен {d.Version}" + (code == 3010 ? " (Windows попросит перезагрузку позже)" : ""));
+        if (code == 1602) throw new OperationCanceledException(L.T("Установка .NET отменена — без него Retypo не запустится"));
+        if (code != 0 && code != 3010 && code != 1641) throw new InvalidOperationException(L.F("установщик .NET завершился с кодом {0}", code));
+        if (!DotNet.IsInstalled()) throw new InvalidOperationException(L.T(".NET не появился после установки"));
+        Step(1, StepList.State.Done, L.F("установлен {0}", d.Version) + (code == 3010 ? L.T(" (Windows попросит перезагрузку позже)") : ""));
     }
 
     /// <summary>
@@ -224,11 +228,11 @@ internal sealed class Engine
         try
         {
             Step(0, StepList.State.Running, null);
-            if (!File.Exists(Path.Combine(dir, ReleaseManifest.AppExe))) throw new InvalidOperationException("RetypoSetup.exe запущен не из папки Retypo");
+            if (!File.Exists(Path.Combine(dir, ReleaseManifest.AppExe))) throw new InvalidOperationException(L.T("RetypoSetup.exe запущен не из папки Retypo"));
             var m = ReleaseManifest.Verify(File.ReadAllBytes(Path.Combine(updateDir, ReleaseManifest.ManifestName)),
                                            File.ReadAllBytes(Path.Combine(updateDir, ReleaseManifest.SignatureName)));
             var current = ReleaseManifest.Norm(Version.Parse(FileVersionInfo.GetVersionInfo(Path.Combine(dir, ReleaseManifest.AppExe)).FileVersion ?? "0.0.0"));
-            if (m.Version <= current) throw new InvalidDataException($"версия {m.Version.ToString(3)} не новее установленной {current.ToString(3)}");
+            if (m.Version <= current) throw new InvalidDataException(L.F("версия {0} не новее установленной {1}", m.Version.ToString(3), current.ToString(3)));
             Step(0, StepList.State.Done, $"{current.ToString(3)} → {m.Version.ToString(3)}");
 
             step = 1;
@@ -247,7 +251,7 @@ internal sealed class Engine
                 var src = Path.Combine(updateDir, f.Name);
                 if (!File.Exists(src))
                 {
-                    if (f.Name == ReleaseManifest.AppExe) throw new FileNotFoundException("нет скачанного Retypo.exe");
+                    if (f.Name == ReleaseManifest.AppExe) throw new FileNotFoundException(L.T("нет скачанного Retypo.exe"));
                     continue; // unchanged file wasn't downloaded
                 }
                 PutFile(f, src, dir);
@@ -313,7 +317,7 @@ internal sealed class Engine
                         try { if (Directory.Exists(d)) Directory.Delete(d, true); } catch (Exception e) { Log.Write("data: " + e.Message); }
                     Step(3, StepList.State.Done, null);
                 }
-                else Step(3, StepList.State.Skipped, "оставлены в " + Sys.UserDataDir);
+                else Step(3, StepList.State.Skipped, L.T("оставлены в ") + Sys.UserDataDir);
             }).ConfigureAwait(false);
             Log.Write("uninstalled from " + dir);
         }
@@ -358,12 +362,12 @@ internal sealed class Engine
 
     public static string Friendly(Exception e) => e switch
     {
-        OperationCanceledException o when o.Message.StartsWith("Установка", StringComparison.Ordinal) => o.Message,
-        OperationCanceledException => "отменено",
-        System.Net.Http.HttpRequestException h when h.Message.Contains("404") => "релиз не найден на GitHub",
-        System.Net.Http.HttpRequestException => "нет связи с сервером",
-        UnauthorizedAccessException => "нет доступа к папке — нужны права администратора",
-        IOException io when io.HResult == unchecked((int)0x80070020) => "файл занят другой программой",
+        OperationCanceledException o when o.Message != new OperationCanceledException().Message => o.Message, // our own reason
+        OperationCanceledException => L.T("отменено"),
+        System.Net.Http.HttpRequestException h when h.Message.Contains("404") => L.T("релиз не найден на GitHub"),
+        System.Net.Http.HttpRequestException => L.T("нет связи с сервером"),
+        UnauthorizedAccessException => L.T("нет доступа к папке — нужны права администратора"),
+        IOException io when io.HResult == unchecked((int)0x80070020) => L.T("файл занят другой программой"),
         _ => e.Message,
     };
 }

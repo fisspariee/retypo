@@ -18,6 +18,8 @@ internal sealed class Fixer
     public Stats Stats { get; } = Stats.Load();
     public bool Enabled { get; set; } = true;
     public bool Busy => _busy;
+    /// <summary>The layout fixer once its word lists are loaded, else null.</summary>
+    public LayoutFixer? LayoutReady => _layout is { IsCompletedSuccessfully: true } t ? t.Result : null;
 
     public Fixer(AppConfig cfg, Action<string, bool> notify)
     {
@@ -43,7 +45,7 @@ internal sealed class Fixer
         catch (Exception e)
         {
             Log.Write("ERROR " + e);
-            _notify("Ошибка: " + e.Message, true);
+            _notify(L.T("Ошибка: ") + e.Message, true);
         }
         finally { _busy = false; }
     }
@@ -86,7 +88,7 @@ internal sealed class Fixer
         if (reason != null)
         {
             Log.Write("skipped: " + reason);
-            if (reason == "password field") _notify("В полях для паролей Retypo не работает", false);
+            if (reason == "password field") _notify(L.T("В полях для паролей Retypo не работает"), false);
             return;
         }
 
@@ -102,23 +104,39 @@ internal sealed class Fixer
         }
 
         var text = await ClipboardHelper.CopySelectionAsync();
+        var mode = NothingSelected.Normalize(Config.WhenNothingSelected);
+        if (mode == NothingSelected.All && CodeEditors.Contains(app)) mode = NothingSelected.Line; // never the whole file
         if (text != null && ClipboardHelper.IsWholeLineCopy(app, text))
         {
             // VS Code, Visual Studio, Notepad++ and JetBrains copy the whole line when nothing is selected.
             // Pasting the fix would then add a second copy of the line, so treat it as "nothing selected".
             Log.Write("editor copied the whole line: treating as no selection");
             text = null;
+            if (mode == NothingSelected.All) mode = NothingSelected.Line; // Ctrl+A in a code editor would take the whole file
         }
-        if (string.IsNullOrEmpty(text) && Config.SelectLineIfNothingSelected)
+        if (string.IsNullOrEmpty(text) && mode == NothingSelected.Line)
         {
             Native.SendChord(Native.VK_SHIFT, Native.VK_HOME); // select from the cursor to the line start
             await Task.Delay(50);
             text = await ClipboardHelper.CopySelectionAsync();
         }
+        else if (string.IsNullOrEmpty(text) && mode == NothingSelected.All)
+        {
+            Native.SendChord(Native.VK_CONTROL, Native.VK_A); // the whole text of the field
+            await Task.Delay(50);
+            text = await ClipboardHelper.CopySelectionAsync();
+            if (text != null && text.Length > MaxWholeText)
+            {
+                Native.SendChord(Native.VK_RIGHT); // a whole document got selected: drop the selection
+                ClipboardHelper.Restore(saved);
+                _notify(L.F("Слишком много текста ({0} символов). Выделите нужный кусок и нажмите ещё раз", text.Length), false);
+                return;
+            }
+        }
         if (string.IsNullOrWhiteSpace(text))
         {
             ClipboardHelper.Restore(saved);
-            _notify("Нечего исправлять: текст не выделен", false);
+            _notify(L.T("Нечего исправлять: текст не выделен"), false);
             return;
         }
 
@@ -136,13 +154,13 @@ internal sealed class Fixer
             }
             catch (NoProvidersException)
             {
-                provider = "только раскладка, нет ключа нейросети";
+                provider = L.T("только раскладка, нет ключа нейросети");
             }
             catch (AllProvidersFailedException e)
             {
                 ClipboardHelper.Restore(saved);
                 Record("error", "", core.Length);
-                _notify("Не исправлено: " + Shorten(e.Message, 220), true);
+                _notify(L.T("Не исправлено: ") + Shorten(e.Message, 220), true);
                 return; // don't touch the text
             }
         }
@@ -152,7 +170,7 @@ internal sealed class Fixer
         if (Native.GetForegroundWindow() != hwnd)
         {
             ClipboardHelper.Restore(saved);
-            _notify("Вы переключили окно, поэтому текст не тронут", true);
+            _notify(L.T("Вы переключили окно, поэтому текст не тронут"), true);
             return;
         }
 
@@ -161,23 +179,23 @@ internal sealed class Fixer
         {
             ClipboardHelper.Restore(saved);
             Record("clean", provider, core.Length);
-            if (Config.NotifySuccess) _notify("Ошибок нет ✓", false);
+            if (Config.NotifySuccess) _notify(L.T("Ошибок нет ✓"), false);
             return;
         }
 
         await PasteAsync(result, saved);
         _last = new LastFix(text, result, hwnd, DateTime.Now);
-        Record("fixed", provider.StartsWith("только") ? "local" : provider, core.Length);
+        Record("fixed", provider == L.T("только раскладка, нет ключа нейросети") ? "local" : provider, core.Length);
         Log.Write($"fixed {text.Length} chars via {provider}");
-        if (Config.NotifySuccess) _notify($"Исправлено ✓ ({provider})", false);
+        if (Config.NotifySuccess) _notify(L.F("Исправлено ✓ ({0})", provider == "local" ? L.T("только раскладка") : provider), false);
     }
 
     private async Task DoUndoAsync()
     {
-        if (_last == null) { _notify("Нечего возвращать", false); return; }
+        if (_last == null) { _notify(L.T("Нечего возвращать"), false); return; }
         if (Native.GetForegroundWindow() != _last.Hwnd || DateTime.Now - _last.Time > TimeSpan.FromMinutes(5))
         {
-            _notify("Вернуть можно только в том же окне и в течение 5 минут", false);
+            _notify(L.T("Вернуть можно только в том же окне и в течение 5 минут"), false);
             return;
         }
         await Native.WaitModifiersReleasedAsync();
@@ -189,8 +207,15 @@ internal sealed class Fixer
         await Task.Delay(50);
         await PasteAsync(_last.Original, saved);
         _last = null;
-        _notify("Вернул исходный текст", false);
+        _notify(L.T("Вернул исходный текст"), false);
     }
+
+    private const int MaxWholeText = 4000;
+    private static readonly System.Collections.Generic.HashSet<string> CodeEditors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "code.exe", "cursor.exe", "devenv.exe", "notepad++.exe", "sublime_text.exe", "idea64.exe", "pycharm64.exe",
+        "rider64.exe", "webstorm64.exe", "clion64.exe", "goland64.exe", "phpstorm64.exe", "studio64.exe",
+    };
 
     private static string Shorten(string s, int n) => s.Length <= n ? s : s[..n] + "…";
 }
