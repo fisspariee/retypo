@@ -28,11 +28,14 @@ Without any key, only the local layout fix runs (no typos/punctuation).
 
 ## Settings window
 
-Click the tray icon (or tray menu → **Настройки…**). The window is styled after Windows 11 Settings and PowerToys:
-setting cards with switches, Fluent icons, your Windows accent color, light/dark theme. The interface is in Russian.
+Click the tray icon (or tray menu → **Настройки…**). The window is a clean monochrome dashboard:
+soft grey background, white rounded cards, charcoal accents, light/dark theme. The interface is in Russian.
 Changes are saved and applied as you make them, there is no Save button.
 
-- **Основное** — on/off switch, hotkeys (click the box and press a new combination), what to fix, capital letters,
+- **Обзор** — fixes today / all time, average time, success rate, a 7- or 30-day bar chart, hotkeys,
+  the most used AI, and a table of recent fixes. Stats live in `stats.json` next to the exe and never contain your text,
+  only the time, app name, provider, length and duration.
+- **Основное** — hotkeys (click the box and press a new combination), what to fix, capital letters,
   languages, start with Windows, timeouts.
 - **Нейросети** — the provider list in priority order: add from presets (Gemini, Groq, OpenRouter, any OpenAI-compatible API),
   click a row to paste a key, pick a model from the provider's list, test it with one click.
@@ -40,6 +43,9 @@ Changes are saved and applied as you make them, there is no Save button.
 - **Проверка** — a box to try the fixer with the current settings.
 - **О программе** — privacy note and links.
 
+The previous Windows 11 style design is kept in the `design-win11` tag.
+
+![Dashboard, light theme](docs/dashboard-light.png)
 ![AI providers, dark theme](docs/settings-ai-dark.png)
 ![General settings, light theme](docs/settings-general-light.png)
 

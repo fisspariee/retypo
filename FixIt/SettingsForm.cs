@@ -24,9 +24,13 @@ internal sealed class SettingsForm : Form
     private readonly Action<AppConfig>? _apply;
     private readonly Func<bool>? _getEnabled;
     private readonly Action<bool>? _setEnabled;
+    private readonly Action? _quit;
+    private readonly Stats _stats;
     private readonly Theme _t = Theme.Current();
     private readonly Panel _content = new() { Dock = DockStyle.Fill };
-    private readonly List<(NavItem nav, Control page)> _pages = new();
+    private readonly List<(NavItem nav, Control page, string title)> _pages = new();
+
+    public const int PageOverview = 0, PageGeneral = 1, PageAi = 2, PageExcluded = 3, PageTry = 4, PageAbout = 5;
     private readonly Timer _saveTimer = new() { Interval = 500 };
     private bool _loading = true;
 
@@ -35,27 +39,31 @@ internal sealed class SettingsForm : Form
     protected override bool ShowWithoutActivation => NoActivate;
 
     public SettingsForm(AppConfig current, Action<AppConfig>? apply = null, Func<bool>? getEnabled = null,
-                        Action<bool>? setEnabled = null, int startPage = 0)
+                        Action<bool>? setEnabled = null, int startPage = 0, Stats? stats = null, Action? quit = null)
     {
         _cfg = Clone(current);
         _apply = apply;
         _getEnabled = getEnabled;
         _setEnabled = setEnabled;
+        _quit = quit;
+        _stats = stats ?? Stats.Load();
 
         Text = "FixIt — настройки";
         Font = Body;
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(S(1080), S(720));
-        MinimumSize = new Size(S(900), S(560));
+        ClientSize = new Size(S(1200), S(790));
+        MinimumSize = new Size(S(1000), S(620));
         BackColor = _t.Back;
         ForeColor = _t.Text;
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { /* no icon */ }
 
         Controls.Add(_content);
+        _content.Controls.Add(BuildHeader());
         Controls.Add(BuildSidebar());
 
-        AddPage(Glyph.Home, "Основное", BuildGeneral());
+        AddPage(Glyph.Home, "Обзор", BuildOverview());
+        AddPage(Glyph.Settings, "Основное", BuildGeneral());
         AddPage(Glyph.Robot, "Нейросети", BuildProviders());
         AddPage(Glyph.Blocked, "Исключения", BuildExcluded());
         AddPage(Glyph.Edit, "Проверка", BuildTry());
@@ -105,41 +113,99 @@ internal sealed class SettingsForm : Form
 
     private Control BuildSidebar()
     {
-        var side = new Panel { Dock = DockStyle.Left, Width = S(280), BackColor = _t.Back, Padding = new Padding(S(12), S(14), S(8), S(12)) };
+        var side = new Panel { Dock = DockStyle.Left, Width = S(250), BackColor = _t.Sidebar, Padding = new Padding(S(16), S(18), S(16), S(16)) };
 
-        var head = new Panel { Dock = DockStyle.Top, Height = S(78), BackColor = _t.Back };
+        var head = new Panel { Dock = DockStyle.Top, Height = S(74), BackColor = _t.Sidebar };
         head.Paint += (_, e) =>
         {
             var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            AppIcon.Draw(g, new Rectangle(S(8), S(12), S(40), S(40)), true);
-            TextRenderer.DrawText(g, "FixIt", Subtitle, new Point(S(60), S(12)), _t.Text);
-            TextRenderer.DrawText(g, "исправление текста", Caption, new Point(S(61), S(36)), _t.Muted);
+            AppIcon.Draw(g, new Rectangle(S(6), S(6), S(34), S(34)), true);
+            TextRenderer.DrawText(g, "FixIt", Logo, new Point(S(48), S(5)), _t.Text);
         };
 
-        _navList = new Panel { Dock = DockStyle.Fill, BackColor = _t.Back };
-        var foot = new Label
+        _navList = new Panel { Dock = DockStyle.Fill, BackColor = _t.Sidebar };
+
+        // Bottom: promo card like "Upgrade to Pro" in the reference, then service links.
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(330), BackColor = _t.Sidebar };
+        var promo = new Panel { Bounds = new Rectangle(0, 0, S(218), S(168)), BackColor = _t.Sidebar };
+        promo.Paint += (_, e) =>
         {
-            Dock = DockStyle.Bottom, Height = S(24), ForeColor = _t.Disabled, Font = Caption,
-            Text = "Версия " + (typeof(SettingsForm).Assembly.GetName().Version?.ToString(3) ?? ""),
-            Padding = new Padding(S(10), 0, 0, 0),
+            var g = e.Graphics;
+            _t.PaintInk(g, new Rectangle(0, 0, promo.Width, promo.Height), S(18));
+            TextRenderer.DrawText(g, "Проверьте FixIt", BodyStrong, new Rectangle(0, S(18), promo.Width, S(24)), _t.InkText, TextFormatFlags.HorizontalCenter);
+            TextRenderer.DrawText(g, "Вставьте текст с ошибками и посмотрите результат", Caption,
+                new Rectangle(S(16), S(46), promo.Width - S(32), S(40)), _t.InkMuted, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
         };
+        var tryBtn = new FluentButton(_t, "Попробовать") { Segment = true, Selected = true, Underlay = Color.Transparent };
+        tryBtn.Location = new Point((promo.Width - tryBtn.Width) / 2, S(108));
+        tryBtn.Click += (_, _) => ShowPage(PageTry);
+        promo.Controls.Add(tryBtn);
+        bottom.Controls.Add(promo);
+
+        int y = S(196);
+        void Link(string icon, string text, Action action)
+        {
+            var item = new NavItem(_t, icon, text) { Bounds = new Rectangle(0, y, S(218), S(42)) };
+            item.Click += (_, _) => action();
+            bottom.Controls.Add(item);
+            y += S(44);
+        }
+        Link(Glyph.Code, "config.json", () => OpenUrl(AppConfig.ConfigPath));
+        Link("\uE897", "Справка", () => OpenUrl("https://github.com/fisspariee/fixit#readme"));
+        if (_quit != null) Link("\uE7E8", "Выйти из FixIt", () => { Close(); _quit(); });
+
         side.Controls.Add(_navList);
-        side.Controls.Add(foot);
+        side.Controls.Add(bottom);
         side.Controls.Add(head);
         return side;
     }
 
+    // ================================================================ header
+    private Panel _header = null!;
+    private StatusPill _statusPill = null!;
+
+    private Control BuildHeader()
+    {
+        _header = new Panel { Dock = DockStyle.Top, Height = S(88), BackColor = _t.Back };
+        _header.Paint += (_, e) =>
+        {
+            var title = _pages.Count > 0 ? _pages.First(p => p.page.Visible).title : "";
+            TextRenderer.DrawText(e.Graphics, title, PageTitle, new Point(S(30), S(28)), _t.Text);
+        };
+        _statusPill = new StatusPill(_t, _getEnabled?.Invoke() ?? true, Hotkey.Pretty(_cfg.HotkeyFix));
+        _statusPill.Toggled += on => { _setEnabled?.Invoke(on); _overviewRefresh?.Invoke(); };
+        var avatar = new Panel { Size = new Size(S(42), S(42)), BackColor = _t.Back };
+        avatar.Paint += (_, e) =>
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var b = new SolidBrush(_t.Card)) g.FillEllipse(b, 0, 0, avatar.Width - 1, avatar.Height - 1);
+            AppIcon.Draw(g, new Rectangle(S(9), S(9), S(24), S(24)), _statusPill.On);
+        };
+        _statusPill.Toggled += _ => avatar.Invalidate();
+        _header.Controls.Add(_statusPill);
+        _header.Controls.Add(avatar);
+        void Place()
+        {
+            avatar.Location = new Point(_header.Width - avatar.Width - S(36), S(26));
+            _statusPill.Location = new Point(avatar.Left - _statusPill.Width - S(12), S(26));
+        }
+        _header.Resize += (_, _) => Place();
+        _statusPill.SizeChanged += (_, _) => Place();
+        return _header;
+    }
+
     private void AddPage(string icon, string title, Control page)
     {
-        var item = new NavItem(_t, icon, title) { Width = S(256), Location = new Point(0, _pages.Count * S(40)) };
+        var item = new NavItem(_t, icon, title) { Width = S(218), Location = new Point(0, _pages.Count * S(46)) };
         int index = _pages.Count;
         item.Click += (_, _) => ShowPage(index);
         _navList.Controls.Add(item);
         page.Dock = DockStyle.Fill;
         page.Visible = false;
         _content.Controls.Add(page);
-        _pages.Add((item, page));
+        page.BringToFront(); // fill the space under the header
+        _pages.Add((item, page, title));
     }
 
     public int PageCount => _pages.Count;
@@ -152,17 +218,16 @@ internal sealed class SettingsForm : Form
             _pages[i].page.Visible = i == index;
             _pages[i].nav.Selected = i == index;
         }
+        _header?.Invalidate();
     }
 
     // ================================================================ building blocks
     private StackPanel Page(string title)
     {
-        var p = new StackPanel { BackColor = _t.Back, Padding = new Padding(S(28), S(18), S(36), S(28)), Gap = S(4), MaxContentWidth = S(980) };
-        p.Controls.Add(new TextBlock(_t, title, PageTitle) { Margin = new Padding(0, 0, 0, S(14)) });
-        return p;
+        return new StackPanel { BackColor = _t.Back, Padding = new Padding(S(30), S(2), S(36), S(28)), Gap = S(8), MaxContentWidth = S(1100) };
     }
 
-    private TextBlock Header(string text) => new(_t, text, BodyStrong) { Margin = new Padding(S(2), S(18), 0, S(4)) };
+    private TextBlock Header(string text) => new(_t, text, SubtitleStrong) { Margin = new Padding(S(4), S(18), 0, S(4)) };
 
     private TextBlock Note(string text) => new(_t, text, Caption, _t.Muted) { Margin = new Padding(S(2), S(2), 0, S(6)) };
 
@@ -200,25 +265,6 @@ internal sealed class SettingsForm : Form
     {
         var p = Page("Основное");
 
-        // Status header, like the module header in PowerToys.
-        var hero = new CardPanel(_t) { Height = S(112), Margin = new Padding(0, 0, 0, S(4)) };
-        var heroToggle = new ToggleSwitch(_t, _getEnabled?.Invoke() ?? true);
-        heroToggle.CheckedChanged += (_, _) => { _setEnabled?.Invoke(heroToggle.Checked); hero.Invalidate(); };
-        hero.Controls.Add(heroToggle);
-        hero.Resize += (_, _) => heroToggle.Location = new Point(hero.Width - heroToggle.Width - S(20), (hero.Height - heroToggle.Height) / 2);
-        hero.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            AppIcon.Draw(g, new Rectangle(S(22), S(24), S(64), S(64)), heroToggle.Checked);
-            bool on = heroToggle.Checked;
-            TextRenderer.DrawText(g, on ? "FixIt работает" : "FixIt на паузе", Subtitle, new Point(S(104), S(26)), _t.Text);
-            var sub = on ? $"Выделите текст и нажмите {Hotkey.Pretty(_cfg.HotkeyFix)}. Вернуть как было — {Hotkey.Pretty(_cfg.HotkeyUndo)}."
-                         : "Горячие клавиши сейчас ничего не делают.";
-            TextRenderer.DrawText(g, sub, Body, new Rectangle(S(104), S(56), hero.Width - S(240), S(40)), _t.Muted, TextFormatFlags.WordBreak);
-        };
-        p.Controls.Add(hero);
-
         p.Controls.Add(Header("Горячие клавиши"));
         var fix = new HotkeyBox { Value = _cfg.HotkeyFix };
         var undo = new HotkeyBox { Value = _cfg.HotkeyUndo };
@@ -234,7 +280,8 @@ internal sealed class SettingsForm : Form
                 return;
             }
             if (isFix) _cfg.HotkeyFix = box.Value; else _cfg.HotkeyUndo = box.Value;
-            hero.Invalidate();
+            _statusPill.Hotkey = Hotkey.Pretty(_cfg.HotkeyFix);
+            _overviewRefresh?.Invoke();
             Changed();
         }
         fix.ValueChanged += (_, _) => HotkeyChanged(fix, true);
@@ -288,6 +335,96 @@ internal sealed class SettingsForm : Form
         foreach (var c in new[] { line, clip, notify, auto, wait }) p.Controls.Add(c);
         return p;
     }
+
+    // ================================================================ Overview (dashboard)
+    private Action? _overviewRefresh;
+
+    private Control BuildOverview()
+    {
+        var p = Page("Обзор");
+        var now = DateTime.Now.Date;
+        int today = _stats.OnDay(now), yesterday = _stats.OnDay(now.AddDays(-1));
+
+        var cToday = new StatCard(_t, "Исправлено сегодня", today.ToString(), "чем вчера", featured: true);
+        if (yesterday > 0)
+        {
+            double diff = (today - yesterday) / (double)yesterday;
+            cToday.Trend = diff >= 0 ? 1 : -1;
+            cToday.TrendText = $"{Math.Abs(diff) * 100:0}%";
+        }
+        else cToday.Note = today > 0 ? "первые за два дня" : "пока ни одного";
+        var cTotal = new StatCard(_t, "За всё время", _stats.Total.ToString("N0", Ru), $"{_stats.TotalChars.ToString("N0", Ru)} символов");
+        double avg = _stats.AverageSeconds();
+        var cAvg = new StatCard(_t, "Среднее время", avg > 0 ? $"{avg:0.0} с" : "—", "по последним 50");
+        var cOk = new StatCard(_t, "Без ошибок", _stats.Recent.Count > 0 ? $"{_stats.SuccessRate() * 100:0}%" : "—", "из последних 100");
+        p.Controls.Add(new HRow(_t, S(124)).Add(cToday).Add(cTotal).Add(cAvg).Add(cOk));
+
+        // chart + range pills
+        var chart = new BarChart(_t, "Исправления");
+        var week = new FluentButton(_t, "7 дней") { Segment = true, Selected = true };
+        var month = new FluentButton(_t, "30 дней") { Segment = true };
+        void Range(int days)
+        {
+            week.Selected = days == 7; month.Selected = days == 30;
+            week.Invalidate(); month.Invalidate();
+            var values = new int[days];
+            var labels = new string[days];
+            for (int i = 0; i < days; i++)
+            {
+                var d = now.AddDays(i - days + 1);
+                values[i] = _stats.OnDay(d);
+                var dn = Ru.DateTimeFormat.GetAbbreviatedDayName(d.DayOfWeek);
+                labels[i] = days == 7 ? char.ToUpperInvariant(dn[0]) + dn[1..] : d.Day.ToString();
+            }
+            chart.SetData(values, labels, days - 1);
+        }
+        week.Click += (_, _) => Range(7);
+        month.Click += (_, _) => Range(30);
+        chart.Controls.Add(week);
+        chart.Controls.Add(month);
+        chart.Resize += (_, _) =>
+        {
+            month.Location = new Point(chart.Width - month.Width - S(20), S(14));
+            week.Location = new Point(month.Left - week.Width - S(6), S(14));
+        };
+        Range(7);
+
+        // right column: hotkeys + provider share
+        var side = new DashCard(_t, "Горячие клавиши");
+        var donut = new Donut(_t);
+        var top = _stats.ByProvider.Where(kv => kv.Key != "local").OrderByDescending(kv => kv.Value).FirstOrDefault();
+        int sum = _stats.ByProvider.Values.Sum();
+        donut.Value = sum > 0 && top.Key != null ? top.Value / (double)sum : 0;
+        side.Controls.Add(donut);
+        side.Paint += (_, e) =>
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            TextRenderer.DrawText(g, "Исправить", Caption, new Point(S(22), S(58)), _t.Muted);
+            KeyCaps.Draw(g, _t, _cfg.HotkeyFix, S(22), S(80), S(46), big: true);
+            TextRenderer.DrawText(g, "Вернуть как было", Caption, new Point(S(22), S(146)), _t.Muted);
+            KeyCaps.Draw(g, _t, _cfg.HotkeyUndo, S(22), S(166), S(34), big: false);
+
+            // inner card, like "Community growth"
+            var inner = new Rectangle(S(12), side.Height - S(104), side.Width - S(24), S(92));
+            FillRounded(g, _t.Card, _t.Input, inner, S(14));
+            TextRenderer.DrawText(g, "Главная нейросеть", BodyStrong, new Point(inner.X + S(18), inner.Y + S(22)), _t.Text);
+            var name = top.Key ?? (sum > 0 ? "только раскладка" : "пока нет данных");
+            TextRenderer.DrawText(g, name, Caption, new Rectangle(inner.X + S(18), inner.Y + S(48), inner.Width - S(110), S(20)), _t.Muted,
+                TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+        };
+        side.Resize += (_, _) => donut.Location = new Point(side.Width - donut.Width - S(34), side.Height - S(104) + (S(92) - donut.Height) / 2);
+        p.Controls.Add(new HRow(_t, S(330)).Add(chart, 1.8f).Add(side, 1f));
+
+        var table = new RecentTable(_t);
+        table.SetRows(_stats.Recent.Take(6));
+        p.Controls.Add(table);
+
+        _overviewRefresh = () => { side.Invalidate(); };
+        return p;
+    }
+
+    private static readonly System.Globalization.CultureInfo Ru = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
 
     private static bool SafeStartup() { try { return Startup.IsEnabled; } catch { return false; } }
 
@@ -345,7 +482,7 @@ internal sealed class SettingsForm : Form
     {
         var p = Page("Нейросети");
         _provPage = p;
-        var info = new CardPanel(_t) { Fill = Blend(_t.Card, _t.Accent, _t.Dark ? 0.12f : 0.08f), Height = S(64), Margin = new Padding(0, 0, 0, S(10)) };
+        var info = new CardPanel(_t) { Fill = _t.Input, Height = S(64), Margin = new Padding(0, 0, 0, S(10)) };
         info.Paint += (_, e) =>
         {
             TextRenderer.DrawText(e.Graphics, Glyph.Info, Icon16, new Rectangle(S(18), 0, S(24), info.Height), _t.Accent,
@@ -722,7 +859,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Note("Напишите что-нибудь с ошибками и нажмите «Исправить». Используются текущие настройки."));
 
         var input = new TextBox { Multiline = true, Text = "ghbdtn rfr ltkf? z dxthf yt cvju ghbqnb, ndbnnth gjcvjnhb" };
-        var inFrame = new Framed(_t, input, S(600), S(130));
+        var inFrame = new Framed(_t, input, S(600), S(150), _t.Card) { Padding = new Padding(S(18), S(14), S(18), S(14)) };
         input.Font = new Font(UiFamily, 11.5f);
         p.Controls.Add(new TextBlock(_t, "Текст с ошибками", Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
         p.Controls.Add(inFrame);
@@ -737,7 +874,7 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(bar);
 
         var output = new TextBox { Multiline = true, ReadOnly = true };
-        var outFrame = new Framed(_t, output, S(600), S(130));
+        var outFrame = new Framed(_t, output, S(600), S(150), _t.Card) { Padding = new Padding(S(18), S(14), S(18), S(14)) };
         output.Font = new Font(UiFamily, 11.5f);
         p.Controls.Add(new TextBlock(_t, "Результат", Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
         p.Controls.Add(outFrame);
@@ -848,7 +985,7 @@ internal sealed class ProviderRow : Panel, IAutoHeight
         Controls.Add(_toggle);
     }
 
-    public int HeightFor(int width) => S(68);
+    public int HeightFor(int width) => S(74);
 
     protected override void OnLayout(LayoutEventArgs levent)
     {
@@ -874,36 +1011,80 @@ internal sealed class ProviderRow : Panel, IAutoHeight
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Back)) g.FillRectangle(bg, ClientRectangle);
-        int radius = S(6);
+        int radius = Theme.CardRadius;
         FillRounded(g, _hover ? _t.CardHover : _t.Card, _t.CardBorder, new Rectangle(0, 0, Width, Height + (Expanded ? radius : 0)), radius);
 
         TextRenderer.DrawText(g, Priority.ToString(), Theme.Caption, new Rectangle(S(8), 0, S(20), Height), _t.Disabled,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
-        var (letter, color) = Avatar();
-        var av = new Rectangle(S(32), (Height - S(32)) / 2, S(32), S(32));
-        if (!Provider.Enabled) color = Theme.Blend(color, _t.Card, 0.6f);
+        var (letter, _) = Avatar();
+        var av = new Rectangle(S(34), (Height - S(36)) / 2, S(36), S(36));
+        var color = Provider.Enabled ? _t.Ink : _t.Input;
         using (var b = new SolidBrush(color)) g.FillEllipse(b, av);
-        TextRenderer.DrawText(g, letter, letter.Length > 1 ? AvatarFontSmall : AvatarFont, av, Color.White,
+        TextRenderer.DrawText(g, letter, letter.Length > 1 ? AvatarFontSmall : AvatarFont, av, Provider.Enabled ? _t.InkText : _t.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-        int x = S(78);
+        int x = S(84);
         var name = string.IsNullOrWhiteSpace(Provider.Name) ? "(без названия)" : Provider.Name;
         TextRenderer.DrawText(g, name, Theme.Body, new Point(x, S(14)), Provider.Enabled ? _t.Text : _t.Disabled);
         var model = string.IsNullOrWhiteSpace(Provider.Model) ? "модель не указана" : Provider.Model;
         TextRenderer.DrawText(g, model, Theme.Caption, new Point(x, S(37)), _t.Muted);
 
-        string chip; Color tint;
-        if (!Provider.HasKey) { chip = "Нет ключа"; tint = _t.Warn; }
-        else if (LastTest == false) { chip = "Ошибка"; tint = _t.Bad; }
-        else if (LastTest == true) { chip = "Работает"; tint = _t.Good; }
-        else { chip = "Ключ есть"; tint = _t.Good; }
+        string chip; Color fill, fg;
+        if (!Provider.HasKey) { chip = "Нет ключа"; fill = _t.Input; fg = _t.Muted; }
+        else if (LastTest == false) { chip = "Ошибка"; fill = _t.Bad; fg = Color.White; }
+        else if (LastTest == true) { chip = "Работает"; fill = _t.Good; fg = Color.White; }
+        else { chip = "Ключ есть"; fill = _t.Pill; fg = Color.White; }
         var chipSize = TextRenderer.MeasureText(chip, Theme.Caption);
-        var chipRect = new Rectangle(_toggle.Left - chipSize.Width - S(40), (Height - S(22)) / 2, chipSize.Width + S(18), S(22));
-        FillRounded(g, Theme.Blend(_t.Card, tint, _t.Dark ? 0.22f : 0.12f), Color.Empty, chipRect, S(11));
-        TextRenderer.DrawText(g, chip, Theme.Caption, chipRect, tint, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        var chipRect = new Rectangle(_toggle.Left - Math.Max(S(84), chipSize.Width + S(24)) - S(28), (Height - S(26)) / 2, Math.Max(S(84), chipSize.Width + S(24)), S(26));
+        FillRounded(g, fill, Color.Empty, chipRect, S(13));
+        TextRenderer.DrawText(g, chip, Theme.Caption, chipRect, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
         TextRenderer.DrawText(g, Expanded ? Glyph.Up : Glyph.Down, Theme.Icon12, new Rectangle(Width - S(40), 0, S(24), Height), _t.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+/// <summary>White pill in the header: status dot, "FixIt включён · Ctrl+Alt+F"; click toggles.</summary>
+internal sealed class StatusPill : FluentControl
+{
+    private string _hotkey;
+    public bool On { get; private set; }
+    public event Action<bool>? Toggled;
+
+    public StatusPill(Theme t, bool on, string hotkey) : base(t)
+    {
+        On = on;
+        _hotkey = hotkey;
+        Cursor = Cursors.Hand;
+        Height = S(42);
+        Fit();
+    }
+
+    public string Hotkey { get => _hotkey; set { _hotkey = value; Fit(); Invalidate(); } }
+
+    private string Label => On ? $"Включён · {_hotkey}" : "Выключен";
+
+    private void Fit() => Width = TextRenderer.MeasureText(Label, Theme.Body).Width + S(60);
+
+    protected override void OnClick(EventArgs e)
+    {
+        base.OnClick(e);
+        On = !On;
+        Fit();
+        Invalidate();
+        Toggled?.Invoke(On);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        Prepare(g);
+        using (var bg = new SolidBrush(Parent?.BackColor ?? T.Back)) g.FillRectangle(bg, ClientRectangle);
+        Theme.FillRounded(g, Hover ? T.CardHover : T.Card, Color.Empty, new Rectangle(0, 0, Width, Height), Height / 2);
+        var dot = new Rectangle(S(20), Height / 2 - S(5), S(10), S(10));
+        using (var b = new SolidBrush(On ? T.Good : T.Disabled)) g.FillEllipse(b, dot);
+        TextRenderer.DrawText(g, Label, Theme.Body, new Rectangle(S(40), 0, Width - S(44), Height), T.Text,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
     }
 }

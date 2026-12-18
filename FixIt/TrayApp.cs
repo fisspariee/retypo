@@ -66,7 +66,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             // First run: open the AI page once the message loop is running.
             var t = new Timer { Interval = 300 };
-            t.Tick += (_, _) => { t.Stop(); t.Dispose(); OpenSettings(1); };
+            t.Tick += (_, _) => { t.Stop(); t.Dispose(); OpenSettings(SettingsForm.PageAi); };
             t.Start();
         }
     }
@@ -116,7 +116,8 @@ internal sealed class TrayApp : ApplicationContext
         // While the window is open the global hotkeys are off, so they can be recorded in it.
         _hotkeys.UnregisterAll();
         // Changes are saved as you make them (like Windows Settings) and applied right away.
-        _settings = new SettingsForm(_fixer.Config, cfg => _fixer.Reconfigure(cfg), () => _fixer.Enabled, SetEnabled, page);
+        _settings = new SettingsForm(_fixer.Config, cfg => _fixer.Reconfigure(cfg), () => _fixer.Enabled, SetEnabled, page,
+                                     _fixer.Stats, Quit);
         _settings.FormClosed += (_, _) =>
         {
             _settings = null;

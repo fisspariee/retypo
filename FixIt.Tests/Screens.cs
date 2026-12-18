@@ -23,7 +23,7 @@ internal static class Screens
             foreach (var dark in new[] { false, true })
             {
                 Theme.Force = dark;
-                using var f = new SettingsForm(cfg)
+                using var f = new SettingsForm(cfg, stats: Stats.Demo())
                 {
                     NoActivate = true, ShowInTaskbar = false, DisableSave = true,
                     StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000),
@@ -40,7 +40,7 @@ internal static class Screens
                     Console.WriteLine(path);
                 }
                 // AI page with the first provider opened in the editor.
-                f.ShowPage(1);
+                f.ShowPage(SettingsForm.PageAi);
                 f.ExpandProvider(0);
                 Application.DoEvents();
                 using (var bmp = new Bitmap(f.Width, f.Height))

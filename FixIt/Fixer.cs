@@ -15,6 +15,7 @@ internal sealed class Fixer
     private Task<LayoutFixer>? _layout;
 
     public AppConfig Config { get; private set; }
+    public Stats Stats { get; } = Stats.Load();
     public bool Enabled { get; set; } = true;
 
     public Fixer(AppConfig cfg, Action<string, bool> notify)
@@ -90,7 +91,14 @@ internal sealed class Fixer
 
         await Native.WaitModifiersReleasedAsync();
         var hwnd = Native.GetForegroundWindow();
+        var app = Native.ForegroundProcessName();
         var saved = ClipboardHelper.Save();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        void Record(string result, string prov, int chars)
+        {
+            Stats.Add(new FixRecord { Time = DateTime.Now, App = app, Result = result, Provider = prov, Ms = (int)sw.ElapsedMilliseconds, Chars = chars });
+            Stats.Save();
+        }
 
         var text = await ClipboardHelper.CopySelectionAsync();
         if (string.IsNullOrEmpty(text) && Config.SelectLineIfNothingSelected)
@@ -125,6 +133,7 @@ internal sealed class Fixer
             catch (AllProvidersFailedException e)
             {
                 ClipboardHelper.Restore(saved);
+                Record("error", "", core.Length);
                 _notify("Не исправлено: " + Shorten(e.Message, 220), true);
                 return; // don't touch the text
             }
@@ -143,12 +152,14 @@ internal sealed class Fixer
         if (result == text)
         {
             ClipboardHelper.Restore(saved);
+            Record("clean", provider, core.Length);
             if (Config.NotifySuccess) _notify("Ошибок нет ✓", false);
             return;
         }
 
         await PasteAsync(result, saved);
         _last = new LastFix(text, result, hwnd, DateTime.Now);
+        Record("fixed", provider.StartsWith("только") ? "local" : provider, core.Length);
         Log.Write($"fixed {text.Length} chars via {provider}");
         if (Config.NotifySuccess) _notify($"Исправлено ✓ ({provider})", false);
     }

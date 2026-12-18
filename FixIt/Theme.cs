@@ -8,43 +8,56 @@ using Microsoft.Win32;
 namespace FixIt;
 
 /// <summary>
-/// Windows 11 style palette (like the Settings app and PowerToys): light/dark from the
-/// system theme, accent color from the user's Windows accent.
+/// Monochrome dashboard palette: soft grey background, white rounded cards, charcoal ("ink")
+/// accents and grey pills. Light/dark follows the Windows setting.
 /// </summary>
 internal sealed class Theme
 {
     public bool Dark { get; }
-    public Color Back { get; }        // window background
-    public Color Card { get; }        // setting cards
+    public Color Back { get; }        // content background
+    public Color Sidebar { get; }
+    public Color Card { get; }
     public Color CardHover { get; }
     public Color CardBorder { get; }
-    public Color Input { get; }       // text boxes
+    public Color Input { get; }       // fields and secondary buttons inside cards
     public Color InputBorder { get; }
     public Color Text { get; }
     public Color Muted { get; }
     public Color Disabled { get; }
-    public Color Accent { get; }
+    public Color Accent { get; }      // primary buttons, switches: charcoal in light theme, near-white in dark
     public Color AccentHover { get; }
     public Color OnAccent { get; }
+    public Color Pill { get; }        // selected pill / status chip (mid grey)
+    public Color Ink { get; }         // featured dark card
+    public Color InkText { get; }
+    public Color InkMuted { get; }
     public Color NavSelected { get; }
     public Color NavHover { get; }
     public Color Good { get; }
     public Color Bad { get; }
     public Color Warn { get; }
 
-    // Fonts: Segoe UI Variable is the Windows 11 UI font; GDI falls back to Segoe UI.
     public static readonly string UiFamily = FontExists("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
+    public static readonly string UiStrongFamily = FontExists("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
     public static readonly string DisplayFamily = FontExists("Segoe UI Variable Display") ? "Segoe UI Variable Display" : "Segoe UI";
+    public static readonly string DisplayStrongFamily = FontExists("Segoe UI Variable Display Semib") ? "Segoe UI Variable Display Semib" : "Segoe UI Semibold";
     public static readonly string IconFamily = FontExists("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
     public static readonly Font Body = new(UiFamily, 10f);
-    public static readonly Font BodyStrong = new(UiFamily, 10f, FontStyle.Bold);
+    public static readonly Font BodyStrong = new(UiStrongFamily, 10f);
     public static readonly Font Caption = new(UiFamily, 8.75f);
-    public static readonly Font Subtitle = new(DisplayFamily, 13f, FontStyle.Bold);
-    public static readonly Font PageTitle = new(DisplayFamily, 21f, FontStyle.Bold);
+    public static readonly Font Nav = new(UiFamily, 10.5f);
+    public static readonly Font Subtitle = new(DisplayFamily, 13f);
+    public static readonly Font SubtitleStrong = new(DisplayStrongFamily, 13f);
+    public static readonly Font PageTitle = new(DisplayFamily, 20f);
+    public static readonly Font Number = new(DisplayStrongFamily, 19f);
+    public static readonly Font Logo = new(DisplayStrongFamily, 17f);
     public static readonly Font Icon16 = new(IconFamily, 12f);
     public static readonly Font Icon12 = new(IconFamily, 9f);
     public static readonly Font Icon24 = new(IconFamily, 18f);
+
+    public static int CardRadius => S(18);
+    public static int FieldRadius => S(10);
 
     private static bool FontExists(string name)
     {
@@ -55,47 +68,76 @@ internal sealed class Theme
     private Theme(bool dark)
     {
         Dark = dark;
-        var accent = SystemAccent() ?? Color.FromArgb(0, 120, 212);
         if (dark)
         {
-            Back = Color.FromArgb(32, 32, 32);
-            Card = Color.FromArgb(43, 43, 43);
-            CardHover = Color.FromArgb(50, 50, 50);
-            CardBorder = Color.FromArgb(29, 29, 29);
-            Input = Color.FromArgb(45, 45, 45);
-            InputBorder = Color.FromArgb(70, 70, 70);
-            Text = Color.FromArgb(255, 255, 255);
-            Muted = Color.FromArgb(200, 200, 200);
-            Disabled = Color.FromArgb(120, 120, 120);
-            Accent = Lighten(accent, 0.35f); // Windows uses a lighter accent on dark backgrounds
-            AccentHover = Lighten(accent, 0.5f);
-            OnAccent = Color.Black;
-            NavSelected = Color.FromArgb(45, 45, 45);
-            NavHover = Color.FromArgb(40, 40, 40);
-            Good = Color.FromArgb(108, 203, 95);
-            Bad = Color.FromArgb(255, 153, 164);
-            Warn = Color.FromArgb(252, 225, 0);
+            Back = Color.FromArgb(18, 18, 18);
+            Sidebar = Color.FromArgb(26, 26, 26);
+            Card = Color.FromArgb(30, 30, 30);
+            CardHover = Color.FromArgb(37, 37, 37);
+            CardBorder = Card;
+            Input = Color.FromArgb(42, 42, 42);
+            InputBorder = Color.FromArgb(52, 52, 52);
+            Text = Color.FromArgb(242, 242, 242);
+            Muted = Color.FromArgb(150, 150, 150);
+            Disabled = Color.FromArgb(92, 92, 92);
+            Accent = Color.FromArgb(240, 240, 240);
+            AccentHover = Color.White;
+            OnAccent = Color.FromArgb(17, 17, 17);
+            Pill = Color.FromArgb(88, 88, 88);
+            Ink = Color.FromArgb(236, 236, 236);
+            InkText = Color.FromArgb(17, 17, 17);
+            InkMuted = Color.FromArgb(90, 90, 90);
+            NavSelected = Color.FromArgb(38, 38, 38);
+            NavHover = Color.FromArgb(33, 33, 33);
+            Good = Color.FromArgb(90, 200, 110);
+            Bad = Color.FromArgb(240, 110, 110);
+            Warn = Color.FromArgb(230, 180, 60);
         }
         else
         {
-            Back = Color.FromArgb(243, 243, 243);
-            Card = Color.FromArgb(251, 251, 251);
-            CardHover = Color.FromArgb(246, 246, 246);
-            CardBorder = Color.FromArgb(229, 229, 229);
-            Input = Color.White;
-            InputBorder = Color.FromArgb(213, 213, 213);
-            Text = Color.FromArgb(27, 27, 27);
-            Muted = Color.FromArgb(96, 96, 96);
-            Disabled = Color.FromArgb(160, 160, 160);
-            Accent = Darken(accent, 0.1f);
-            AccentHover = Darken(accent, 0.2f);
+            Back = Color.FromArgb(233, 232, 234);
+            Sidebar = Color.White;
+            Card = Color.White;
+            CardHover = Color.FromArgb(248, 248, 249);
+            CardBorder = Card;
+            Input = Color.FromArgb(242, 242, 243);
+            InputBorder = Color.FromArgb(226, 226, 228);
+            Text = Color.FromArgb(20, 20, 20);
+            Muted = Color.FromArgb(122, 122, 122);
+            Disabled = Color.FromArgb(178, 178, 178);
+            Accent = Color.FromArgb(28, 28, 28);
+            AccentHover = Color.FromArgb(55, 55, 55);
             OnAccent = Color.White;
-            NavSelected = Color.FromArgb(234, 234, 234);
-            NavHover = Color.FromArgb(237, 237, 237);
-            Good = Color.FromArgb(15, 123, 15);
-            Bad = Color.FromArgb(196, 43, 28);
-            Warn = Color.FromArgb(157, 93, 0);
+            Pill = Color.FromArgb(125, 125, 125);
+            Ink = Color.FromArgb(30, 30, 30);
+            InkText = Color.White;
+            InkMuted = Color.FromArgb(190, 190, 190);
+            NavSelected = Color.FromArgb(241, 241, 242);
+            NavHover = Color.FromArgb(247, 247, 248);
+            Good = Color.FromArgb(40, 160, 70);
+            Bad = Color.FromArgb(205, 60, 60);
+            Warn = Color.FromArgb(185, 125, 0);
         }
+    }
+
+    /// <summary>Featured "ink" surface with soft diagonal bands, as in the reference dashboard.</summary>
+    public void PaintInk(Graphics g, Rectangle r, int radius, bool muted = false)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var baseColor = muted ? Pill : Ink;
+        using var path = Rounded(new RectangleF(r.X, r.Y, r.Width, r.Height), radius);
+        using (var b = new SolidBrush(baseColor)) g.FillPath(b, path);
+        if (muted) return;
+        var clip = g.Clip;
+        g.SetClip(path, CombineMode.Intersect);
+        var band = Dark ? Color.FromArgb(18, 0, 0, 0) : Color.FromArgb(14, 255, 255, 255);
+        using (var b = new SolidBrush(band))
+        {
+            float h = r.Height, w = r.Width;
+            g.FillPolygon(b, new[] { new PointF(r.X + w * 0.35f, r.Y), new PointF(r.X + w * 0.75f, r.Y), new PointF(r.X + w * 0.45f, r.Bottom), new PointF(r.X + w * 0.05f, r.Bottom) });
+            g.FillPolygon(b, new[] { new PointF(r.X + w * 0.85f, r.Y), new PointF(r.X + w * 1.1f, r.Y), new PointF(r.X + w * 0.8f, r.Bottom), new PointF(r.X + w * 0.55f, r.Bottom) });
+        }
+        g.Clip = clip;
     }
 
     private static Color Lighten(Color c, float k) =>
@@ -158,7 +200,7 @@ internal sealed class Theme
             DwmSetWindowAttribute(f.Handle, 20, ref dark, sizeof(int));        // DWMWA_USE_IMMERSIVE_DARK_MODE
             int round = 2;
             DwmSetWindowAttribute(f.Handle, 33, ref round, sizeof(int));       // DWMWA_WINDOW_CORNER_PREFERENCE
-            int caption = Back.R | (Back.G << 8) | (Back.B << 16);
+            int caption = Sidebar.R | (Sidebar.G << 8) | (Sidebar.B << 16);
             DwmSetWindowAttribute(f.Handle, 35, ref caption, sizeof(int));     // DWMWA_CAPTION_COLOR
         }
         catch { /* older Windows */ }

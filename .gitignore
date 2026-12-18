@@ -6,3 +6,5 @@ dist/
 config.json
 fixit.log
 __pycache__/
+backup/
+stats.json

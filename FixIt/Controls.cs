@@ -51,7 +51,7 @@ internal sealed class ToggleSwitch : FluentControl
     public ToggleSwitch(Theme t, bool value) : base(t)
     {
         _checked = value;
-        Size = new Size(S(86), S(24));
+        Size = new Size(S(46), S(24));
         Cursor = Cursors.Hand;
         TabStop = true;
     }
@@ -69,22 +69,17 @@ internal sealed class ToggleSwitch : FluentControl
     {
         var g = e.Graphics;
         Prepare(g);
-        int w = S(40), h = S(20);
+        int w = S(44), h = S(24);
         var track = new Rectangle(Width - w - 1, (Height - h) / 2, w, h);
         bool on = _checked && Enabled;
         Color fill = on ? (Hover ? T.AccentHover : T.Accent) : (Hover ? T.CardHover : Color.Transparent);
         Color border = on ? fill : (Enabled ? T.Muted : T.Disabled);
         FillRounded(g, fill == Color.Transparent ? Parent?.BackColor ?? T.Card : fill, border, track, h / 2);
-        int d = Pressed ? S(14) : Hover ? S(14) : S(12);
+        int d = _checked ? S(18) : Pressed || Hover ? S(16) : S(14);
         int cx = _checked ? track.Right - h / 2 : track.Left + h / 2;
         var knob = new Rectangle(cx - d / 2, track.Top + (h - d) / 2, d, d);
         using (var b = new SolidBrush(on ? T.OnAccent : (Enabled ? T.Muted : T.Disabled))) g.FillEllipse(b, knob);
 
-        // "Вкл"/"Выкл" text to the left, as in Windows Settings.
-        var text = _checked ? "Вкл." : "Откл.";
-        var textRect = new Rectangle(0, 0, track.Left - S(10), Height);
-        TextRenderer.DrawText(g, text, Body, textRect, Enabled ? T.Text : T.Disabled,
-            TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
 
@@ -93,6 +88,11 @@ internal sealed class FluentButton : FluentControl
 {
     public bool Primary { get; set; }
     public string? Icon { get; set; }
+    /// <summary>Segmented pill (Day/Week/Month style): white, grey when Selected.</summary>
+    public bool Segment { get; set; }
+    public bool Selected { get; set; }
+    /// <summary>Color behind the rounded corners when the parent paints its own background (e.g. an ink card).</summary>
+    public Color? Underlay { get; set; }
 
     public FluentButton(Theme t, string text, bool primary = false, string? icon = null) : base(t)
     {
@@ -101,15 +101,16 @@ internal sealed class FluentButton : FluentControl
         Icon = icon;
         Cursor = Cursors.Hand;
         TabStop = true;
-        Height = S(32);
+        Height = S(34);
         Width = PreferredWidth();
     }
 
     public int PreferredWidth()
     {
-        int w = Text.Length > 0 ? TextRenderer.MeasureText(Text, Body).Width : 0;
-        if (Icon != null) w += S(Text.Length > 0 ? 24 : 16);
-        return Math.Max(S(32), w + S(Text.Length > 0 ? 24 : 16));
+        if (Text.Length == 0) return Height; // round icon button
+        int w = TextRenderer.MeasureText(Text, Body).Width;
+        if (Icon != null) w += S(24);
+        return Math.Max(S(32), w + S(32));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -124,20 +125,29 @@ internal sealed class FluentButton : FluentControl
         Prepare(g);
         var r = new Rectangle(0, 0, Width, Height);
         Color fill, border, fg;
-        if (!Enabled) { fill = T.Card; border = T.CardBorder; fg = T.Disabled; }
+        if (Underlay != Color.Transparent) // transparent: WinForms already painted the parent under us
+            using (var bg = new SolidBrush(Underlay ?? Parent?.BackColor ?? T.Card)) g.FillRectangle(bg, r);
+        if (!Enabled) { fill = T.Input; border = Color.Empty; fg = T.Disabled; }
+        else if (Segment)
+        {
+            var idle = Parent?.BackColor == T.Back ? T.Card : T.Input;
+            fill = Selected ? T.Pill : Hover ? Blend(idle, T.Text, 0.05f) : idle;
+            border = Color.Empty; fg = Selected ? Color.White : T.Text;
+        }
         else if (Primary)
         {
-            fill = Pressed ? Blend(T.Accent, T.Back, 0.2f) : Hover ? T.AccentHover : T.Accent;
-            border = fill; fg = T.OnAccent;
+            fill = Pressed ? Blend(T.Accent, T.Back, 0.25f) : Hover ? T.AccentHover : T.Accent;
+            border = Color.Empty; fg = T.OnAccent;
         }
         else
         {
-            fill = Pressed ? T.Back : Hover ? T.CardHover : T.Input;
-            border = T.InputBorder; fg = T.Text;
+            var baseFill = Parent?.BackColor == T.Back ? T.Card : T.Input;
+            fill = Pressed ? Blend(baseFill, T.Text, 0.1f) : Hover ? Blend(baseFill, T.Text, 0.05f) : baseFill;
+            border = Color.Empty; fg = T.Text;
         }
-        FillRounded(g, fill, border, r, S(4));
+        FillRounded(g, fill, border, r, Height / 2);
         if (Focused && ShowFocusCues)
-            using (var pen = new Pen(T.Text, 1.5f)) using (var p = Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), S(4))) g.DrawPath(pen, p);
+            using (var pen = new Pen(T.Text, 1.5f)) using (var p = Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), Height / 2 - 1)) g.DrawPath(pen, p);
 
         var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
         if (Icon != null && Text.Length > 0)
@@ -161,14 +171,17 @@ internal sealed class Framed : Panel
     private readonly Theme _t;
     public Control Inner { get; }
 
-    public Framed(Theme t, Control inner, int width, int height = 0)
+    private readonly Color _fill;
+
+    public Framed(Theme t, Control inner, int width, int height = 0, Color? fill = null)
     {
         _t = t;
         Inner = inner;
+        _fill = fill ?? t.Input;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
-        BackColor = t.Input;
-        Padding = new Padding(S(10), S(6), S(8), S(5));
-        inner.BackColor = t.Input;
+        BackColor = _fill;
+        Padding = new Padding(S(12), S(8), S(10), S(6));
+        inner.BackColor = _fill;
         inner.ForeColor = t.Text;
         inner.Font = Body;
         if (inner is TextBox tb) tb.BorderStyle = BorderStyle.None;
@@ -176,7 +189,7 @@ internal sealed class Framed : Panel
         Controls.Add(inner);
         Margin = new Padding(0);
         Width = width;
-        Height = height > 0 ? height : S(33);
+        Height = height > 0 ? height : S(36);
         inner.GotFocus += (_, _) => Invalidate();
         inner.LostFocus += (_, _) => Invalidate();
         Cursor = Cursors.IBeam;
@@ -187,12 +200,8 @@ internal sealed class Framed : Panel
     {
         var g = e.Graphics;
         using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Card)) g.FillRectangle(bg, ClientRectangle);
-        FillRounded(g, _t.Input, _t.InputBorder, new Rectangle(0, 0, Width, Height), S(4));
         bool focus = Inner.ContainsFocus;
-        using var pen = new Pen(focus ? _t.Accent : _t.Dark ? Color.FromArgb(140, 140, 140) : Color.FromArgb(135, 135, 135), focus ? S(2) : 1);
-        int y = Height - (focus ? S(1) : 1);
-        g.SmoothingMode = SmoothingMode.None;
-        g.DrawLine(pen, S(3), y, Width - S(4), y);
+        FillRounded(g, _fill, focus ? _t.Accent : _fill == _t.Input ? _t.InputBorder : _fill, new Rectangle(0, 0, Width, Height), _fill == _t.Input ? FieldRadius : S(16));
     }
 }
 
@@ -264,10 +273,10 @@ internal sealed class SettingCard : Panel, IAutoHeight
     private readonly Control? _right;
     public bool Clickable { get; set; }
     private bool _hover;
-    public int Radius { get; set; } = S(6);
+    public int Radius { get; set; } = CardRadius;
     public bool JoinTop { get; set; }    // stacked cards in one group share an edge
     public bool JoinBottom { get; set; }
-    public int MinHeight { get; set; } = S(68);
+    public int MinHeight { get; set; } = S(74);
 
     public SettingCard(Theme t, string? icon, string title, string? description, Control? right)
     {
@@ -284,7 +293,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
 
     public string? Description { get => _description; set { _description = value; Parent?.PerformLayout(); Invalidate(); } }
 
-    private int TextLeft => _icon != null ? S(56) : S(18);
+    private int TextLeft => _icon != null ? S(70) : S(22);
     private int TextWidth(int width) => Math.Max(S(120), width - TextLeft - (_right?.Width ?? 0) - S(40));
 
     public int HeightFor(int width)
@@ -292,13 +301,13 @@ internal sealed class SettingCard : Panel, IAutoHeight
         int h = TextRenderer.MeasureText(_title, Body, new Size(TextWidth(width), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
         if (!string.IsNullOrEmpty(_description))
             h += S(2) + TextRenderer.MeasureText(_description, Caption, new Size(TextWidth(width), int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
-        return Math.Max(MinHeight, h + S(28));
+        return Math.Max(MinHeight, h + S(34));
     }
 
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
-        if (_right != null) _right.Location = new Point(Width - _right.Width - S(18), (Height - _right.Height) / 2);
+        if (_right != null) _right.Location = new Point(Width - _right.Width - S(22), (Height - _right.Height) / 2);
     }
 
     protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -315,8 +324,13 @@ internal sealed class SettingCard : Panel, IAutoHeight
         if (JoinTop) using (var pen = new Pen(_t.Dark ? _t.Back : _t.CardBorder)) g.DrawLine(pen, 0, 0, Width, 0);
 
         if (_icon != null)
-            TextRenderer.DrawText(g, _icon, Icon16, new Rectangle(S(18), 0, S(24), Height), _t.Text,
+        {
+            var circle = new Rectangle(S(20), (Height - S(36)) / 2, S(36), S(36));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var b = new SolidBrush(_t.Input)) g.FillEllipse(b, circle);
+            TextRenderer.DrawText(g, _icon, Icon12, circle, _t.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+        }
 
         int tw = TextWidth(Width);
         var titleSize = TextRenderer.MeasureText(_title, Body, new Size(tw, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
@@ -334,7 +348,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
 }
 
 /// <summary>A rounded card that hosts arbitrary content laid out by the caller.</summary>
-internal sealed class CardPanel : Panel
+internal class CardPanel : Panel
 {
     private readonly Theme _t;
     public Color? Fill { get; set; }
@@ -346,8 +360,10 @@ internal sealed class CardPanel : Panel
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
         BackColor = t.Card;
         Margin = new Padding(0);
-        Padding = new Padding(S(18), S(14), S(18), S(14));
+        Padding = new Padding(S(22), S(18), S(22), S(18));
     }
+
+    public int Radius { get; set; } = CardRadius;
 
     /// <summary>Glued under the control above it (expander content), no gap and square top corners.</summary>
     public bool AttachToPrevious { get; set; }
@@ -355,7 +371,7 @@ internal sealed class CardPanel : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Back)) e.Graphics.FillRectangle(bg, ClientRectangle);
-        int r = S(6), top = AttachToPrevious ? -r : 0;
+        int r = Radius, top = AttachToPrevious ? -r : 0;
         FillRounded(e.Graphics, Fill ?? _t.Card, Border ?? _t.CardBorder, new Rectangle(0, top, Width, Height - top), r);
         if (AttachToPrevious)
             using (var pen = new Pen(_t.CardBorder)) e.Graphics.DrawLine(pen, 0, 0, Width, 0);
@@ -373,7 +389,7 @@ internal sealed class NavItem : FluentControl
     {
         Icon = icon;
         Text = text;
-        Height = S(38);
+        Height = S(42);
         Cursor = Cursors.Hand;
     }
 
@@ -385,16 +401,11 @@ internal sealed class NavItem : FluentControl
         Prepare(g);
         using (var bg = new SolidBrush(Parent?.BackColor ?? T.Back)) g.FillRectangle(bg, ClientRectangle);
         if (_selected || Hover)
-            FillRounded(g, _selected ? T.NavSelected : T.NavHover, Color.Empty, new Rectangle(0, S(1), Width, Height - S(2)), S(5));
-        if (_selected)
-        {
-            using var b = new SolidBrush(T.Accent);
-            using var p = Rounded(new RectangleF(0, Height / 2f - S(8), S(3), S(16)), S(1) + 0.5f);
-            g.FillPath(b, p);
-        }
+            FillRounded(g, _selected ? T.NavSelected : T.NavHover, Color.Empty, new Rectangle(0, S(1), Width, Height - S(2)), S(12));
+        var color = _selected ? T.Text : T.Muted;
         var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-        TextRenderer.DrawText(g, Icon, Icon16, new Rectangle(S(14), 0, S(20), Height), T.Text, flags | TextFormatFlags.HorizontalCenter);
-        TextRenderer.DrawText(g, Text, Body, new Rectangle(S(48), 0, Width - S(52), Height), T.Text, flags);
+        TextRenderer.DrawText(g, Icon, Icon16, new Rectangle(S(14), 0, S(20), Height), color, flags | TextFormatFlags.HorizontalCenter);
+        TextRenderer.DrawText(g, Text, Nav, new Rectangle(S(46), 0, Width - S(50), Height), color, flags);
     }
 }
 
@@ -540,7 +551,7 @@ internal sealed class ComboField : Panel
         _t = t;
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
         BackColor = t.Input;
-        Size = new Size(width, S(33));
+        Size = new Size(width, S(36));
         Margin = new Padding(0);
         Cursor = editable ? Cursors.Default : Cursors.Hand;
         TabStop = !editable;
@@ -560,7 +571,7 @@ internal sealed class ComboField : Panel
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
-        if (_box != null) _box.SetBounds(S(10), (Height - _box.PreferredHeight) / 2 + 1, Width - S(10) - S(36), _box.PreferredHeight);
+        if (_box != null) _box.SetBounds(S(12), (Height - _box.PreferredHeight) / 2 + 1, Width - S(12) - S(36), _box.PreferredHeight);
     }
 
     public int SelectedIndex
@@ -629,21 +640,15 @@ internal sealed class ComboField : Panel
         var g = e.Graphics;
         using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Card)) g.FillRectangle(bg, ClientRectangle);
         var fill = _hover && _box == null ? Blend(_t.Input, _t.Text, 0.04f) : _t.Input;
-        FillRounded(g, fill, _t.InputBorder, new Rectangle(0, 0, Width, Height), S(4));
         bool focus = ContainsFocus && _box != null;
-        if (focus)
-        {
-            using var pen = new Pen(_t.Accent, S(2));
-            g.SmoothingMode = SmoothingMode.None;
-            g.DrawLine(pen, S(3), Height - S(1), Width - S(4), Height - S(1));
-        }
+        FillRounded(g, fill, focus ? _t.Accent : _t.InputBorder, new Rectangle(0, 0, Width, Height), FieldRadius);
         if (_box == null)
-            TextRenderer.DrawText(g, Text, Body, new Rectangle(S(11), 0, Width - S(48), Height), _t.Text,
+            TextRenderer.DrawText(g, Text, Body, new Rectangle(S(13), 0, Width - S(48), Height), _t.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         TextRenderer.DrawText(g, Glyph.Down, Icon12, new Rectangle(Width - S(36), 0, S(28), Height), _t.Muted,
             TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
         if (Focused && _box == null && ShowFocusCues)
-            using (var pen = new Pen(_t.Text, 1.5f)) using (var p = Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), S(4))) g.DrawPath(pen, p);
+            using (var pen = new Pen(_t.Text, 1.5f)) using (var p = Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), FieldRadius)) g.DrawPath(pen, p);
     }
 
     protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
