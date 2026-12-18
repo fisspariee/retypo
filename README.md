@@ -99,6 +99,7 @@ dotnet run --project FixIt.Tests                    # offline tests of the layou
 dotnet run --project FixIt.Tests -- --providers     # ping each provider (uses .\config.json)
 dotnet run --project FixIt.Tests -- --ai            # full pipeline on all examples
 dotnet run --project FixIt.Tests -- --screens out   # render every settings page (light + dark) to PNG
+dotnet run --project FixIt.Tests -- --icon out      # regenerate app.ico + PNG previews (copy app.ico to FixIt/)
 .\build.ps1                                         # -> dist\FixIt.exe (~4 MB, needs .NET 10 Desktop Runtime)
 .\build.ps1 -SelfContained                          # -> dist\FixIt.exe that runs without .NET installed
 python tools\export_wordlists.py                    # regenerate FixIt\Data\*.tsv.gz (pip install wordfreq)

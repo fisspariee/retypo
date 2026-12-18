@@ -72,6 +72,21 @@ foreach (var (res, orig, mode, exp) in new[]
     Console.WriteLine($"[{(ok2 ? "OK" : "XX")}] {mode}: {got}" + (ok2 ? "" : $"   (expected: {exp})"));
 }
 
+int ii = Array.IndexOf(args, "--icon");
+if (ii >= 0 && ii + 1 < args.Length)
+{
+    // --icon <dir>: writes app.ico and PNG previews of the logo.
+    var dir = args[ii + 1];
+    System.IO.Directory.CreateDirectory(dir);
+    FixIt.AppIcon.SaveIco(System.IO.Path.Combine(dir, "app.ico"));
+    foreach (var size in new[] { 16, 24, 32, 48, 256 })
+        foreach (var on in new[] { true, false })
+            using (var bmp = FixIt.AppIcon.Render(size, on))
+                bmp.Save(System.IO.Path.Combine(dir, $"icon_{size}{(on ? "" : "_off")}.png"));
+    Console.WriteLine("icon written to " + dir);
+    return 0;
+}
+
 int si = Array.IndexOf(args, "--screens");
 if (si >= 0 && si + 1 < args.Length) Screens.Render(args[si + 1], configPath);
 

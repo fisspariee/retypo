@@ -907,37 +907,3 @@ internal sealed class ProviderRow : Panel, IAutoHeight
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 }
-
-/// <summary>The FixIt logo: rounded green square with a white "F" and a small spark.</summary>
-internal static class AppIcon
-{
-    public static void Draw(Graphics g, Rectangle r, bool enabled)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        var c1 = enabled ? Color.FromArgb(52, 199, 89) : Color.FromArgb(150, 150, 150);
-        var c2 = enabled ? Color.FromArgb(20, 140, 70) : Color.FromArgb(110, 110, 110);
-        using var path = Theme.Rounded(r, r.Width * 0.24f);
-        using (var b = new LinearGradientBrush(r, c1, c2, LinearGradientMode.ForwardDiagonal)) g.FillPath(b, path);
-        using var font = new Font("Segoe UI", r.Height * 0.56f, FontStyle.Bold, GraphicsUnit.Pixel);
-        using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
-        g.DrawString("F", font, Brushes.White, new RectangleF(r.X - r.Width * 0.04f, r.Y + r.Height * 0.03f, r.Width, r.Height), sf);
-        float s = r.Width * 0.11f, cx = r.Right - r.Width * 0.24f, cy = r.Top + r.Height * 0.26f;
-        using var spark = new GraphicsPath();
-        spark.AddPolygon(new[]
-        {
-            new PointF(cx, cy - s * 1.4f), new PointF(cx + s * 0.35f, cy - s * 0.35f), new PointF(cx + s * 1.4f, cy),
-            new PointF(cx + s * 0.35f, cy + s * 0.35f), new PointF(cx, cy + s * 1.4f), new PointF(cx - s * 0.35f, cy + s * 0.35f),
-            new PointF(cx - s * 1.4f, cy), new PointF(cx - s * 0.35f, cy - s * 0.35f),
-        });
-        using (var w = new SolidBrush(Color.FromArgb(235, 255, 255, 255))) g.FillPath(w, spark);
-    }
-
-    public static Bitmap Render(int size, bool enabled)
-    {
-        var bmp = new Bitmap(size, size);
-        using var g = Graphics.FromImage(bmp);
-        Draw(g, new Rectangle(0, 0, size - 1, size - 1), enabled);
-        return bmp;
-    }
-}
