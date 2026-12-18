@@ -21,7 +21,7 @@ public class AllProvidersFailedException : Exception
 
 public sealed class NoProvidersException : AllProvidersFailedException
 {
-    public NoProvidersException() : base("No AI provider configured: add an API key to config.json") { }
+    public NoProvidersException() : base("Нет ни одной нейросети с ключом: добавьте ключ в настройках") { }
 }
 
 /// <summary>Calls any OpenAI-compatible /chat/completions endpoint, trying providers in order.</summary>
@@ -64,27 +64,27 @@ public static class AiClient
             {
                 if (Cooldown.TryGetValue(name, out var until) && until > DateTime.UtcNow)
                 {
-                    errors.Add($"{name}: rate limited, skipped");
+                    errors.Add($"{name}: лимит запросов, пропускаю");
                     continue;
                 }
             }
             double left = totalSec - total.Elapsed.TotalSeconds;
-            if (left < 1) { errors.Add("total timeout"); break; }
+            if (left < 1) { errors.Add("вышло общее время ожидания"); break; }
 
             try
             {
                 var result = await CallAsync(p, system, text, TimeSpan.FromSeconds(Math.Min(cfg.TimeoutSec, left)))
                     .ConfigureAwait(false);
                 result = Clean(result, text);
-                if (result.Length == 0) throw new Exception("empty answer");
-                if (result.Length > 2 * text.Length + 40) throw new Exception("answer much longer than the text (model chatted)");
+                if (result.Length == 0) throw new Exception("пустой ответ");
+                if (result.Length > 2 * text.Length + 40) throw new Exception("ответ намного длиннее текста (модель начала болтать)");
                 return (result, name);
             }
             catch (Exception e)
             {
                 string msg = e switch
                 {
-                    TaskCanceledException or OperationCanceledException => "timeout",
+                    TaskCanceledException or OperationCanceledException => "не ответила вовремя",
                     HttpRequestException h => h.Message,
                     _ => e.Message,
                 };

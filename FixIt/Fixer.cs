@@ -41,7 +41,7 @@ internal sealed class Fixer
         catch (Exception e)
         {
             Log.Write("ERROR " + e);
-            _notify("Error: " + e.Message, true);
+            _notify("Ошибка: " + e.Message, true);
         }
         finally { _busy = false; }
     }
@@ -84,7 +84,7 @@ internal sealed class Fixer
         if (reason != null)
         {
             Log.Write("skipped: " + reason);
-            if (reason == "password field") _notify("Not used in password fields", false);
+            if (reason == "password field") _notify("В полях для паролей FixIt не работает", false);
             return;
         }
 
@@ -102,7 +102,7 @@ internal sealed class Fixer
         if (string.IsNullOrWhiteSpace(text))
         {
             ClipboardHelper.Restore(saved);
-            _notify("Nothing selected", false);
+            _notify("Нечего исправлять: текст не выделен", false);
             return;
         }
 
@@ -119,12 +119,12 @@ internal sealed class Fixer
             }
             catch (NoProvidersException)
             {
-                provider = "layout only, no API key";
+                provider = "только раскладка, нет ключа нейросети";
             }
             catch (AllProvidersFailedException e)
             {
                 ClipboardHelper.Restore(saved);
-                _notify("Not fixed: " + Shorten(e.Message, 220), true);
+                _notify("Не исправлено: " + Shorten(e.Message, 220), true);
                 return; // don't touch the text
             }
         }
@@ -132,7 +132,7 @@ internal sealed class Fixer
         if (Native.GetForegroundWindow() != hwnd)
         {
             ClipboardHelper.Restore(saved);
-            _notify("You switched windows, so the text was left as it was", true);
+            _notify("Вы переключили окно, поэтому текст не тронут", true);
             return;
         }
 
@@ -140,22 +140,22 @@ internal sealed class Fixer
         if (result == text)
         {
             ClipboardHelper.Restore(saved);
-            if (Config.NotifySuccess) _notify("Already correct ✓", false);
+            if (Config.NotifySuccess) _notify("Ошибок нет ✓", false);
             return;
         }
 
         await PasteAsync(result, saved);
         _last = new LastFix(text, result, hwnd, DateTime.Now);
         Log.Write($"fixed {text.Length} chars via {provider}");
-        if (Config.NotifySuccess) _notify($"Fixed ✓ ({provider})", false);
+        if (Config.NotifySuccess) _notify($"Исправлено ✓ ({provider})", false);
     }
 
     private async Task DoUndoAsync()
     {
-        if (_last == null) { _notify("Nothing to undo", false); return; }
+        if (_last == null) { _notify("Нечего возвращать", false); return; }
         if (Native.GetForegroundWindow() != _last.Hwnd || DateTime.Now - _last.Time > TimeSpan.FromMinutes(5))
         {
-            _notify("Undo works only in the same window, within 5 minutes", false);
+            _notify("Вернуть можно только в том же окне и в течение 5 минут", false);
             return;
         }
         await Native.WaitModifiersReleasedAsync();
@@ -166,7 +166,7 @@ internal sealed class Fixer
         await Task.Delay(50);
         await PasteAsync(_last.Original, saved);
         _last = null;
-        _notify("Original text restored", false);
+        _notify("Вернул исходный текст", false);
     }
 
     private static string Shorten(string s, int n) => s.Length <= n ? s : s[..n] + "…";

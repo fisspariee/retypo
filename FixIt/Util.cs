@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -47,6 +48,14 @@ internal readonly record struct Hotkey(uint Modifiers, uint Vk)
         if (vk == 0) throw new FormatException($"Bad hotkey \"{text}\" (example: ctrl+alt+f)");
         return new Hotkey(mods, vk);
     }
+
+    /// <summary>"ctrl+alt+f" -> "Ctrl+Alt+F".</summary>
+    public static string Pretty(string hotkey) =>
+        string.Join("+", hotkey.Split('+', StringSplitOptions.RemoveEmptyEntries).Select(k =>
+        {
+            k = k.Trim();
+            return k.Length <= 1 ? k.ToUpperInvariant() : char.ToUpperInvariant(k[0]) + k[1..];
+        }));
 
     private static uint KeyCode(string k)
     {

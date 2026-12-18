@@ -56,6 +56,9 @@ string configPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."
 int ci = Array.IndexOf(args, "--config");
 if (ci >= 0 && ci + 1 < args.Length) configPath = args[ci + 1];
 
+int si = Array.IndexOf(args, "--screens");
+if (si >= 0 && si + 1 < args.Length) Screens.Render(args[si + 1], configPath);
+
 if (args.Contains("--providers") || args.Contains("--ai"))
 {
     if (!File.Exists(configPath)) { Console.WriteLine($"\nNo config at {configPath}"); return bad == 0 ? 0 : 1; }

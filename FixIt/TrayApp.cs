@@ -5,7 +5,6 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Linq;
 using System.Windows.Forms;
-using Microsoft.Win32;
 
 namespace FixIt;
 
@@ -13,13 +12,13 @@ namespace FixIt;
 internal sealed class TrayApp : ApplicationContext
 {
     private const int IdFix = 1, IdUndo = 2;
-    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     private readonly NotifyIcon _tray;
     private readonly HotkeyWindow _hotkeys = new();
     private readonly Fixer _fixer;
-    private readonly ToolStripMenuItem _enabledItem, _startupItem;
+    private readonly ToolStripMenuItem _enabledItem;
     private readonly Icon _iconOn = MakeIcon(true), _iconOff = MakeIcon(false);
+    private SettingsForm? _settings;
 
     public TrayApp()
     {
@@ -30,25 +29,22 @@ internal sealed class TrayApp : ApplicationContext
 
         _fixer = new Fixer(cfg, Notify);
 
-        _enabledItem = new ToolStripMenuItem("Enabled", null, (_, _) => ToggleEnabled()) { Checked = true };
-        _startupItem = new ToolStripMenuItem("Start with Windows", null, (_, _) => ToggleStartup())
-        {
-            Checked = IsStartupEnabled(),
-        };
-        var menu = new ContextMenuStrip();
+        _enabledItem = new ToolStripMenuItem("Включено", null, (_, _) => ToggleEnabled()) { Checked = true };
+        var menu = new ContextMenuStrip { Font = Theme.Body };
+        var settingsItem = new ToolStripMenuItem("Настройки…", null, (_, _) => OpenSettings()) { Font = Theme.Bold };
         menu.Items.AddRange(new ToolStripItem[]
         {
+            settingsItem,
             _enabledItem,
-            new ToolStripMenuItem("Settings (config.json)", null, (_, _) => Open(AppConfig.ConfigPath)),
-            new ToolStripMenuItem("Reload settings", null, (_, _) => Reload()),
-            _startupItem,
-            new ToolStripMenuItem("Open folder", null, (_, _) => Open(AppConfig.AppDir)),
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Quit", null, (_, _) => Quit()),
+            new ToolStripMenuItem("Открыть config.json", null, (_, _) => Open(AppConfig.ConfigPath)),
+            new ToolStripMenuItem("Перечитать config.json", null, (_, _) => Reload()),
+            new ToolStripSeparator(),
+            new ToolStripMenuItem("Выход", null, (_, _) => Quit()),
         });
 
         _tray = new NotifyIcon { Icon = _iconOn, Visible = true, ContextMenuStrip = menu };
-        _tray.DoubleClick += (_, _) => ToggleEnabled();
+        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenSettings(); };
         UpdateTooltip();
 
         _hotkeys.Pressed += id =>
@@ -58,12 +54,20 @@ internal sealed class TrayApp : ApplicationContext
         };
         var hkError = RegisterHotkeys();
 
-        if (configError != null) Notify("config.json error: " + configError, true);
+        bool noKey = cfg.UseAi && !cfg.Providers.Any(p => p.Enabled && p.HasKey);
+        if (configError != null) Notify("Ошибка в config.json: " + configError, true);
         else if (hkError != null) Notify(hkError, true);
-        else if (cfg.UseAi && !cfg.Providers.Any(p => p.Enabled && p.HasKey))
-            Notify("No API key yet: open Settings and paste a free key. The layout fix already works.", false);
-        else Notify($"Running. Select text and press {Pretty(cfg.HotkeyFix)}", false);
+        else if (noKey) Notify("Нужен бесплатный ключ нейросети — открываю настройки. Раскладка уже исправляется.", false);
+        else Notify($"Работаю. Выделите текст и нажмите {Hotkey.Pretty(cfg.HotkeyFix)}", false);
         Log.Write("started");
+
+        if (noKey && configError == null)
+        {
+            // First run: open the AI page once the message loop is running.
+            var t = new Timer { Interval = 300 };
+            t.Tick += (_, _) => { t.Stop(); t.Dispose(); OpenSettings(1); };
+            t.Start();
+        }
     }
 
     private string? RegisterHotkeys()
@@ -75,19 +79,15 @@ internal sealed class TrayApp : ApplicationContext
             try
             {
                 if (!_hotkeys.Register(id, Hotkey.Parse(text)))
-                    errors.Add($"{Pretty(text)} is already used by another program");
+                    errors.Add($"{Hotkey.Pretty(text)} уже занято другой программой");
             }
             catch (FormatException e) { errors.Add(e.Message); }
         }
-        return errors.Count > 0 ? "Hotkey problem: " + string.Join("; ", errors) : null;
+        return errors.Count > 0 ? "Горячая клавиша: " + string.Join("; ", errors) : null;
     }
 
-    private static string Pretty(string hotkey) =>
-        string.Join("+", hotkey.Split('+').Select(k => k.Trim().Length <= 1 ? k.Trim().ToUpperInvariant()
-            : char.ToUpperInvariant(k.Trim()[0]) + k.Trim()[1..]));
-
     private void UpdateTooltip() =>
-        _tray.Text = _fixer.Enabled ? $"FixIt ({Pretty(_fixer.Config.HotkeyFix)})" : "FixIt (disabled)";
+        _tray.Text = _fixer.Enabled ? $"FixIt — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" : "FixIt (выключен)";
 
     private void Notify(string message, bool isError)
     {
@@ -102,6 +102,31 @@ internal sealed class TrayApp : ApplicationContext
         UpdateTooltip();
     }
 
+    private void OpenSettings(int page = 0)
+    {
+        if (_settings != null)
+        {
+            _settings.ShowPage(page);
+            _settings.Activate();
+            return;
+        }
+        // While the window is open the global hotkeys are off, so they can be recorded in it.
+        _hotkeys.UnregisterAll();
+        _settings = new SettingsForm(_fixer.Config, page);
+        _settings.FormClosed += (_, _) =>
+        {
+            var saved = _settings?.Saved;
+            _settings = null;
+            if (saved != null) _fixer.Reconfigure(saved);
+            var hkError = RegisterHotkeys();
+            UpdateTooltip();
+            if (hkError != null) Notify(hkError, true);
+            else if (saved != null) Notify("Настройки сохранены", false);
+        };
+        _settings.Show();
+        _settings.Activate();
+    }
+
     private void Reload()
     {
         try
@@ -111,26 +136,12 @@ internal sealed class TrayApp : ApplicationContext
             var hkError = RegisterHotkeys();
             UpdateTooltip();
             int n = cfg.Providers.Count(p => p.Enabled && p.HasKey);
-            Notify(hkError ?? $"Settings reloaded, {n} AI provider(s) ready", hkError != null);
+            Notify(hkError ?? $"Настройки перечитаны, нейросетей с ключом: {n}", hkError != null);
         }
         catch (Exception e)
         {
-            Notify("config.json error: " + e.Message, true);
+            Notify("Ошибка в config.json: " + e.Message, true);
         }
-    }
-
-    private static bool IsStartupEnabled()
-    {
-        using var k = Registry.CurrentUser.OpenSubKey(RunKey);
-        return k?.GetValue("FixIt") is string s && s.Contains(Environment.ProcessPath ?? "\0", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private void ToggleStartup()
-    {
-        using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-        if (IsStartupEnabled()) k.DeleteValue("FixIt", false);
-        else k.SetValue("FixIt", $"\"{Environment.ProcessPath}\"");
-        _startupItem.Checked = IsStartupEnabled();
     }
 
     private static void Open(string path)
@@ -141,6 +152,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void Quit()
     {
+        _settings?.Close();
         _hotkeys.UnregisterAll();
         _tray.Visible = false;
         _tray.Dispose();

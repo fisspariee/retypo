@@ -20,11 +20,25 @@ Written in C# (.NET 10, WinForms). One small `FixIt.exe` that lives in the tray.
    - **Google Gemini** — https://aistudio.google.com/apikey
    - **Groq** — https://console.groq.com/keys
    - **OpenRouter** — https://openrouter.ai/settings/keys
-3. Tray icon → **Settings** → paste the key(s) instead of `PASTE_..._KEY_HERE` → save → tray → **Reload settings**.
+3. On first run the settings window opens on the **Нейросети** (AI) page: paste the key, press **Проверить** (Test),
+   then **Сохранить** (Save). Later, click the tray icon to open the settings again.
 4. Select some text anywhere and press **Ctrl+Alt+F**.
 
 Without any key, only the local layout fix runs (no typos/punctuation).
-Tray menu → **Start with Windows** to launch it at login. Double-click the tray icon to pause/resume.
+
+## Settings window
+
+Click the tray icon (or tray menu → **Настройки…**). The interface is in Russian and follows the Windows light/dark theme.
+
+- **Основное** — hotkeys (click the box and press a new combination), what to fix, languages, start with Windows, timeouts.
+- **Нейросети** — the provider list in priority order: add from presets (Gemini, Groq, OpenRouter, any OpenAI-compatible API),
+  paste a key, pick a model from the provider's list, test it with one click.
+- **Исключения** — apps where the hotkey does nothing; pick from running programs.
+- **Проверка** — a box to try the fixer with the current (even unsaved) settings.
+- **О программе** — privacy note and links.
+
+![AI providers, dark theme](docs/settings-ai-dark.png)
+![General settings, light theme](docs/settings-general-light.png)
 
 ## How it works
 
@@ -80,6 +94,7 @@ Limits change often. `dotnet run --project FixIt.Tests -- --providers` shows whi
 dotnet run --project FixIt.Tests                    # offline tests of the layout fix
 dotnet run --project FixIt.Tests -- --providers     # ping each provider (uses .\config.json)
 dotnet run --project FixIt.Tests -- --ai            # full pipeline on all examples
+dotnet run --project FixIt.Tests -- --screens out   # render every settings page (light + dark) to PNG
 .\build.ps1                                         # -> dist\FixIt.exe (~4 MB, needs .NET 10 Desktop Runtime)
 .\build.ps1 -SelfContained                          # -> dist\FixIt.exe that runs without .NET installed
 python tools\export_wordlists.py                    # regenerate FixIt\Data\*.tsv.gz (pip install wordfreq)
