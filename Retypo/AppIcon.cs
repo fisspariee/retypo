@@ -8,8 +8,9 @@ using System.IO;
 namespace Retypo;
 
 /// <summary>
-/// The app logo, drawn in code so the tray, the window and app.ico always match:
-/// a blue-violet squircle with a white keyboard key, a check mark on it and a small spark.
+/// The app logo, drawn in code so the tray, the window and app.ico always match.
+/// A charcoal squircle with the same soft diagonal bands as the dashboard's "ink" cards, and a white
+/// letter R whose stem is a text cursor (I-beam): "re-type".
 /// </summary>
 internal static class AppIcon
 {
@@ -19,58 +20,73 @@ internal static class AppIcon
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         float w = r.Width, x0 = r.X, y0 = r.Y;
         PointF P(float fx, float fy) => new(x0 + fx * w, y0 + fy * w);
-        RectangleF R(float fx, float fy, float fw, float fh) => new(x0 + fx * w, y0 + fy * w, fw * w, fh * w);
         bool small = w < 24;
 
-        // Background squircle with a diagonal gradient.
-        var c1 = enabled ? Color.FromArgb(77, 141, 255) : Color.FromArgb(160, 160, 160);
-        var c2 = enabled ? Color.FromArgb(139, 92, 246) : Color.FromArgb(105, 105, 105);
-        var bg = small ? R(0, 0, 1, 1) : R(0.02f, 0.02f, 0.96f, 0.96f);
-        using (var path = Theme.Rounded(bg, w * 0.23f))
-        using (var brush = new LinearGradientBrush(bg, c1, c2, LinearGradientMode.ForwardDiagonal))
+        // Background: ink squircle with soft bands and a thin rim (visible on dark taskbars too).
+        var ink = enabled ? Color.FromArgb(30, 30, 30) : Color.FromArgb(120, 120, 120);
+        var bg = small ? new RectangleF(x0, y0, w, w) : new RectangleF(x0 + w * 0.02f, y0 + w * 0.02f, w * 0.96f, w * 0.96f);
+        using (var path = Theme.Rounded(bg, w * 0.24f))
         {
-            g.FillPath(brush, path);
+            using (var b = new LinearGradientBrush(bg, Lift(ink, 18), ink, LinearGradientMode.Vertical)) g.FillPath(b, path);
             if (!small)
             {
-                // soft light from the top
-                var top = new RectangleF(bg.X, bg.Y, bg.Width, bg.Height * 0.55f);
-                var brushRect = RectangleF.Inflate(top, 0, 2); // avoids a seam line at the gradient edge
-                using var shine = new LinearGradientBrush(brushRect, Color.FromArgb(60, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), LinearGradientMode.Vertical);
                 var clip = g.Clip;
-                g.SetClip(path);
-                g.FillRectangle(shine, new RectangleF(top.X, top.Y, top.Width, top.Height - 1));
+                g.SetClip(path, CombineMode.Intersect);
+                using (var band = new SolidBrush(Color.FromArgb(16, 255, 255, 255)))
+                {
+                    g.FillPolygon(band, new[] { P(0.30f, 0), P(0.62f, 0), P(0.30f, 1), P(-0.02f, 1) });
+                    g.FillPolygon(band, new[] { P(0.80f, 0), P(1.02f, 0), P(0.70f, 1), P(0.48f, 1) });
+                }
                 g.Clip = clip;
             }
+            using var rim = new Pen(Color.FromArgb(enabled ? 70 : 40, 255, 255, 255), Math.Max(1f, w / 128f));
+            g.DrawPath(rim, path);
         }
 
-        // Keyboard key: white top with a lighter "side" under it.
-        float kx = small ? 0.17f : 0.2f, ky = small ? 0.2f : 0.25f, kw = small ? 0.66f : 0.6f, kh = small ? 0.58f : 0.5f;
-        using (var side = Theme.Rounded(R(kx, ky + (small ? 0.06f : 0.055f), kw, kh), w * 0.12f))
-        using (var b = new SolidBrush(enabled ? Color.FromArgb(200, 210, 255) : Color.FromArgb(205, 205, 205)))
-            g.FillPath(b, side);
-        using (var cap = Theme.Rounded(R(kx, ky, kw, kh), w * 0.12f))
-        using (var b = new SolidBrush(Color.White))
-            g.FillPath(b, cap);
+        // The R: an I-beam stem with caps, a bowl and a leg.
+        bool wave = w >= 32;                        // typo squiggle under the letter
+        float sw = w * (small ? 0.12f : 0.082f);   // stroke width
+        float dx = 0.03f;                           // optical centring
+        float dy = wave ? -0.045f : 0f;
+        float stemX = 0.37f + dx, top = 0.25f + dy, bottom = 0.73f + dy, bowlY = 0.51f + dy;
+        var white = Color.FromArgb(enabled ? 255 : 235, 255, 255, 255);
+        using var pen = new Pen(white, sw) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
 
-        // Check mark on the key.
-        var checkColor = enabled ? Color.FromArgb(104, 108, 250) : Color.FromArgb(120, 120, 120);
-        float cy = ky + kh * 0.5f;
-        using (var pen = new Pen(checkColor, w * (small ? 0.11f : 0.085f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-            g.DrawLines(pen, new[] { P(0.355f, cy + 0.005f), P(0.46f, cy + 0.1f), P(0.65f, cy - 0.1f) });
-
-        if (small) return;
-        // Spark at the top right corner of the key.
-        float s = w * 0.085f;
-        var c = P(0.79f, 0.2f);
-        using var spark = new GraphicsPath();
-        spark.AddPolygon(new[]
+        // cursor caps (the little serifs of an I-beam)
+        float cap = small ? 0.11f : 0.095f;
+        using (var capPen = new Pen(white, sw * 0.72f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
         {
-            new PointF(c.X, c.Y - s * 1.5f), new PointF(c.X + s * 0.32f, c.Y - s * 0.32f), new PointF(c.X + s * 1.5f, c.Y),
-            new PointF(c.X + s * 0.32f, c.Y + s * 0.32f), new PointF(c.X, c.Y + s * 1.5f), new PointF(c.X - s * 0.32f, c.Y + s * 0.32f),
-            new PointF(c.X - s * 1.5f, c.Y), new PointF(c.X - s * 0.32f, c.Y - s * 0.32f),
-        });
-        using (var glow = new SolidBrush(Color.FromArgb(enabled ? 255 : 230, 255, 255, 255))) g.FillPath(glow, spark);
+            g.DrawLine(capPen, P(stemX - cap, top), P(stemX + cap * 0.55f, top));
+            g.DrawLine(capPen, P(stemX - cap, bottom), P(stemX + cap, bottom));
+        }
+        using (var stemPen = new Pen(white, sw)) g.DrawLine(stemPen, P(stemX, top), P(stemX, bottom));
+
+        // bowl
+        float bowlR = (bowlY - top) / 2;
+        using (var bowl = new GraphicsPath())
+        {
+            bowl.AddLine(P(stemX, top), P(0.53f + dx, top));
+            bowl.AddArc(x0 + (0.53f + dx - bowlR) * w, y0 + top * w, bowlR * 2 * w, bowlR * 2 * w, -90, 180);
+            bowl.AddLine(P(0.53f + dx, bowlY), P(stemX, bowlY));
+            g.DrawPath(pen, bowl);
+        }
+        // leg
+        g.DrawLine(pen, P(0.50f + dx, bowlY), P(0.68f + dx, bottom));
+
+        if (!wave) return;
+        // Grey spell-check squiggle that turns straight: the typo gets fixed.
+        float wy = 0.83f, amp = 0.024f, x1 = 0.27f + dx, xm = 0.52f + dx, x2 = 0.70f + dx;
+        var pts = new List<PointF>();
+        for (float x = x1; x <= xm + 0.0001f; x += 0.01f)
+            pts.Add(P(x, wy + amp * (float)Math.Sin((x - x1) / 0.0625f * Math.PI)));
+        using (var wpen = new Pen(Color.FromArgb(enabled ? 150 : 200, 255, 255, 255), w * 0.045f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+        {
+            pts.Add(P(x2, pts[^1].Y / w - y0 / w)); // straight part, one stroke so the halves don't overlap
+            g.DrawLines(wpen, pts.ToArray());
+        }
     }
+
+    private static Color Lift(Color c, int d) => Color.FromArgb(Math.Min(255, c.R + d), Math.Min(255, c.G + d), Math.Min(255, c.B + d));
 
     public static void Draw(Graphics g, Rectangle r, bool enabled) => Draw(g, (RectangleF)r, enabled);
 
