@@ -34,8 +34,9 @@ public static class AiClient
 
     private const string SystemPrompt =
         "You are a text corrector. Fix keyboard layout mistakes, typos and punctuation " +
-        "(commas, periods, question marks, capital letters). Languages: {0}; one message can mix them.\n" +
+        "({1}). Languages: {0}; one message can mix them.\n" +
         "Rules:\n" +
+        "{2}" +
         "- Keep the meaning, slang, swear words, abbreviations and style. Do not make it more formal.\n" +
         "- Do not translate. Each word stays in its own language.\n" +
         "- Do not add, remove or explain anything. Do not answer questions in the text.\n" +
@@ -46,12 +47,23 @@ public static class AiClient
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
     private static readonly Dictionary<string, DateTime> Cooldown = new(); // provider -> skip until (after 429)
 
-    public static string BuildSystemPrompt(IEnumerable<string> langs) =>
-        string.Format(SystemPrompt, string.Join(", ", langs.Select(l => LangNames.GetValueOrDefault(l, l))));
+    public static string BuildSystemPrompt(AppConfig cfg)
+    {
+        var langs = string.Join(", ", cfg.Languages.Select(l => LangNames.GetValueOrDefault(l, l)));
+        var (what, rule) = Casing.Normalize(cfg.Capitalization) switch
+        {
+            Casing.Keep => ("commas, periods, question marks",
+                "- Do NOT change letter case: lowercase letters stay lowercase, uppercase stay uppercase. Do not capitalize sentence starts or names.\n"),
+            Casing.Lower => ("commas, periods, question marks",
+                "- Write everything in lowercase letters, including sentence starts and names.\n"),
+            _ => ("commas, periods, question marks, capital letters", ""),
+        };
+        return string.Format(SystemPrompt, langs, what, rule);
+    }
 
     public static async Task<(string text, string provider)> CorrectAsync(string text, AppConfig cfg)
     {
-        var system = BuildSystemPrompt(cfg.Languages);
+        var system = BuildSystemPrompt(cfg);
         var total = Stopwatch.StartNew();
         double totalSec = cfg.TotalTimeoutSec;
         var errors = new List<string>();
@@ -165,4 +177,45 @@ public static class AiClient
     }
 
     private static string Trim(string s, int n) => s.Length <= n ? s : s[..n] + "…";
+}
+
+/// <summary>How to treat capital letters: "auto" (by the rules), "keep" (as typed), "lower" (all lowercase).</summary>
+public static class Casing
+{
+    public const string Auto = "auto", Keep = "keep", Lower = "lower";
+
+    public static string Normalize(string? mode) => mode?.ToLowerInvariant() switch
+    {
+        Keep => Keep,
+        Lower => Lower,
+        _ => Auto,
+    };
+
+    private static readonly Regex Word = new(@"[\p{L}][\p{L}'’-]*", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Enforces the casing mode on the final text, in case the model ignored the rule.
+    /// "keep": a word the user wrote in lowercase stays lowercase. "lower": everything lowercase.
+    /// </summary>
+    public static string Apply(string result, string original, string? mode)
+    {
+        switch (Normalize(mode))
+        {
+            case Lower:
+                return result.ToLowerInvariant();
+            case Keep:
+                var lowerWords = new HashSet<string>(Word.Matches(original).Select(m => m.Value)
+                    .Where(w => w == w.ToLowerInvariant()));
+                return Word.Replace(result, m =>
+                {
+                    var w = m.Value;
+                    var low = w.ToLowerInvariant();
+                    // Only undo "Capitalised" words (not ALL CAPS) that the user typed in lowercase.
+                    bool capitalised = w != low && char.IsUpper(w[0]) && w[1..] == w[1..].ToLowerInvariant();
+                    return capitalised && lowerWords.Contains(low) ? low : w;
+                });
+            default:
+                return result;
+        }
+    }
 }

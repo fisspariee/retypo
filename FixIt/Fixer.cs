@@ -110,6 +110,7 @@ internal sealed class Fixer
         string fixedText = core, provider = "local";
         if (Config.LocalLayoutFix && _layout != null)
             fixedText = (await _layout).Fix(fixedText);
+        var afterLayout = fixedText;
 
         if (Config.UseAi)
         {
@@ -128,6 +129,8 @@ internal sealed class Fixer
                 return; // don't touch the text
             }
         }
+
+        fixedText = Casing.Apply(fixedText, afterLayout, Config.Capitalization);
 
         if (Native.GetForegroundWindow() != hwnd)
         {

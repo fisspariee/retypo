@@ -46,6 +46,8 @@ public sealed class AppConfig
     public List<string> Languages { get; set; } = new() { "ru", "uk", "en" };
     public bool UseAi { get; set; } = true;
     public bool LocalLayoutFix { get; set; } = true;
+    /// <summary>"auto" = capital letters by the rules, "keep" = as typed, "lower" = all lowercase.</summary>
+    public string Capitalization { get; set; } = Casing.Auto;
     public double TimeoutSec { get; set; } = 5;
     public double TotalTimeoutSec { get; set; } = 12;
     public bool NotifySuccess { get; set; } = true;

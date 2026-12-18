@@ -56,10 +56,26 @@ string configPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".."
 int ci = Array.IndexOf(args, "--config");
 if (ci >= 0 && ci + 1 < args.Length) configPath = args[ci + 1];
 
+// Casing post-processing (offline).
+Console.WriteLine("\n=== Casing ===");
+foreach (var (res, orig, mode, exp) in new[]
+{
+    ("Привет, как дела? Я вчера был в Kubernetes.", "привет как дела я вчера был в Kubernetes", Casing.Keep, "привет, как дела? я вчера был в Kubernetes."),
+    ("Hello bro, NASA said hi.", "hello bro NASA said hi", Casing.Keep, "hello bro, NASA said hi."),
+    ("Привет, как дела?", "привет как дела", Casing.Lower, "привет, как дела?"),
+    ("Привет, как дела?", "привет как дела", Casing.Auto, "Привет, как дела?"),
+})
+{
+    var got = Casing.Apply(res, orig, mode);
+    var ok2 = got == exp;
+    if (!ok2) bad++;
+    Console.WriteLine($"[{(ok2 ? "OK" : "XX")}] {mode}: {got}" + (ok2 ? "" : $"   (expected: {exp})"));
+}
+
 int si = Array.IndexOf(args, "--screens");
 if (si >= 0 && si + 1 < args.Length) Screens.Render(args[si + 1], configPath);
 
-if (args.Contains("--providers") || args.Contains("--ai"))
+if (args.Contains("--providers") || args.Contains("--ai") || args.Contains("--casing"))
 {
     if (!File.Exists(configPath)) { Console.WriteLine($"\nNo config at {configPath}"); return bad == 0 ? 0 : 1; }
     var cfg = AppConfig.Load(configPath);
@@ -86,6 +102,26 @@ if (args.Contains("--providers") || args.Contains("--ai"))
                 Console.WriteLine($"- {p.Name} ({p.Model}): FAIL {e.Message}");
             }
         }
+    }
+
+    if (args.Contains("--casing"))
+    {
+        Console.WriteLine("\n=== AI with each casing mode ===");
+        foreach (var mode in new[] { Casing.Auto, Casing.Keep, Casing.Lower })
+        {
+            cfg.Capitalization = mode;
+            foreach (var src in new[] { "ghbdtn rfr ltkf z dxthf ckjvfk yjenbr", "ну я хз че делать завтра пойдем гулять с Олегом" })
+            {
+                var lf = fixer.Fix(src);
+                try
+                {
+                    var (o, _) = await AiClient.CorrectAsync(lf, cfg);
+                    Console.WriteLine($"{mode,-5} {Casing.Apply(o, lf, mode)}");
+                }
+                catch (Exception e) { Console.WriteLine($"{mode,-5} FAIL {e.Message}"); }
+            }
+        }
+        cfg.Capitalization = Casing.Auto;
     }
 
     if (args.Contains("--ai"))

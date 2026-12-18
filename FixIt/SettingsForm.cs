@@ -25,6 +25,13 @@ internal sealed class SettingsForm : Form
     private CheckBox _layout = null!, _ai = null!, _ru = null!, _uk = null!, _en = null!;
     private CheckBox _selectLine = null!, _restoreClip = null!, _notify = null!, _startup = null!;
     private NumericUpDown _timeout = null!, _totalTimeout = null!;
+    private ComboBox _casing = null!;
+    private static readonly (string mode, string label)[] CasingModes =
+    {
+        (Casing.Auto, "Ставить по правилам (Привет, как дела?)"),
+        (Casing.Keep, "Не менять — как я написал (привет, как дела?)"),
+        (Casing.Lower, "Всё строчными (привет, как дела?)"),
+    };
 
     // Providers
     private CheckedListBox _provList = null!;
@@ -234,6 +241,14 @@ internal sealed class SettingsForm : Form
         _ai = Check("Опечатки, запятые, точки и заглавные буквы — через нейросеть", _cfg.UseAi);
         col.Controls.Add(_layout);
         col.Controls.Add(_ai);
+
+        var caseRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
+        caseRow.Controls.Add(new Label { Text = "Заглавные буквы:", AutoSize = true, Margin = new Padding(0, 5, 10, 0) });
+        _casing = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 400 };
+        foreach (var (_, label) in CasingModes) _casing.Items.Add(label);
+        _casing.SelectedIndex = Math.Max(0, Array.FindIndex(CasingModes, m => m.mode == Casing.Normalize(_cfg.Capitalization)));
+        caseRow.Controls.Add(_casing);
+        col.Controls.Add(caseRow);
 
         var langs = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 6, 0, 0) };
         langs.Controls.Add(new Label { Text = "Языки:", AutoSize = true, Margin = new Padding(0, 5, 10, 0) });
@@ -627,11 +642,13 @@ internal sealed class SettingsForm : Form
         {
             string result = text, provider = "только раскладка";
             if (_cfg.LocalLayoutFix) result = (await LayoutFixer.CreateAsync(_cfg.Languages)).Fix(result);
+            var afterLayout = result;
             if (_cfg.UseAi)
             {
                 try { (result, provider) = await AiClient.CorrectAsync(result, _cfg); }
                 catch (NoProvidersException) { provider = "только раскладка — нет ключа нейросети"; }
             }
+            result = Casing.Apply(result, afterLayout, _cfg.Capitalization);
             _tryOut.Text = result;
             SetStatus(_tryStatus, $"✓ {provider}, {sw.Elapsed.TotalSeconds:0.0} с", true);
         }
@@ -685,6 +702,7 @@ internal sealed class SettingsForm : Form
         _cfg.HotkeyUndo = _hkUndo.Value;
         _cfg.LocalLayoutFix = _layout.Checked;
         _cfg.UseAi = _ai.Checked;
+        _cfg.Capitalization = CasingModes[Math.Max(0, _casing.SelectedIndex)].mode;
         _cfg.Languages = CurrentLanguages();
         _cfg.SelectLineIfNothingSelected = _selectLine.Checked;
         _cfg.RestoreClipboard = _restoreClip.Checked;

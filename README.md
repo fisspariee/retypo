@@ -62,6 +62,7 @@ Click the tray icon (or tray menu → **Настройки…**). The interface 
 | `timeout_sec` / `total_timeout_sec` | Per provider / for the whole fallback chain. |
 | `excluded_apps` | Exe names where the hotkey does nothing (terminals, games, password managers). |
 | `use_ai`, `local_layout_fix` | Turn either step off. |
+| `capitalization` | `"auto"` = capital letters by the rules, `"keep"` = leave case as typed, `"lower"` = everything lowercase. |
 | `notify_success` | `false` = no "Fixed ✓" popup, only errors. |
 | `restore_clipboard`, `restore_delay_ms` | Put your old clipboard back after pasting. |
 
