@@ -1,0 +1,6 @@
+﻿build/
+dist/
+config.json
+fixit.log
+__pycache__/
+*.spec
