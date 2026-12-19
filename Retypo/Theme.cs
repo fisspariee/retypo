@@ -210,6 +210,7 @@ internal sealed class Theme
     public static GraphicsPath Rounded(RectangleF r, float radius)
     {
         var p = new GraphicsPath();
+        radius = Math.Min(radius, Math.Min(r.Width, r.Height) / 2); // a short bar: arcs larger than the shape made a squashed blob
         float d = radius * 2;
         if (d <= 0) { p.AddRectangle(r); return p; }
         p.AddArc(r.X, r.Y, d, d, 180, 90);
