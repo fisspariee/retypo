@@ -71,7 +71,7 @@ internal sealed class StatCard : FluentControl
     {
         var g = e.Graphics;
         Prepare(g);
-        using (var bg = new SolidBrush(Parent?.BackColor ?? T.Back)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, T.Back), ClientRectangle);
         var r = new Rectangle(0, 0, Width, Height);
         Color text, muted;
         if (Featured) { T.PaintInk(g, r, CardRadius); text = T.InkText; muted = T.InkMuted; }

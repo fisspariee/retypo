@@ -220,6 +220,24 @@ internal sealed class Theme
         return p;
     }
 
+    /// <summary>The color actually behind a control: the first opaque parent (a transparent panel has none of its own).</summary>
+    public static Color BackOf(Control? parent, Color fallback)
+    {
+        for (var c = parent; c != null; c = c.Parent)
+            if (c.BackColor.A == 255) return c.BackColor;
+        return fallback;
+    }
+
+    /// <summary>Fills a rectangle without anti-aliasing: with it, the edge pixels are only half covered,
+    /// and the control's own back color shows through as a thin square frame around rounded shapes.</summary>
+    public static void PaintBack(Graphics g, Color color, Rectangle r)
+    {
+        var mode = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.None;
+        using (var b = new SolidBrush(color)) g.FillRectangle(b, r);
+        g.SmoothingMode = mode;
+    }
+
     public static void FillRounded(Graphics g, Color fill, Color border, Rectangle r, int radius)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;

@@ -156,7 +156,14 @@ internal abstract class Owner : Control
         BackColor = Color.Transparent;
     }
 
-    protected Color Underlay => Parent?.BackColor ?? T.Back;
+    protected Color Underlay
+    {
+        get
+        {
+            for (var c = Parent; c != null; c = c.Parent) if (c.BackColor.A == 255) return c.BackColor; // skip transparent panels
+            return T.Back;
+        }
+    }
     protected override void OnMouseEnter(EventArgs e) { Hover = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { Hover = false; Down = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { Down = true; Focus(); Invalidate(); } base.OnMouseDown(e); }
@@ -359,7 +366,7 @@ internal class CardBox : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.Clear(Parent?.BackColor ?? T.Back);
+        g.Clear(UiColors.Underlay(Parent, T.Back));
         if (Ink) T.PaintInk(g, new Rectangle(0, 0, Width, Height), Radius);
         else Th.Fill(g, new Rectangle(0, 0, Width, Height), Radius, BackColor);
         base.OnPaint(e);
@@ -410,7 +417,7 @@ internal sealed class Field : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.Clear(Parent?.BackColor ?? _t.Card);
+        g.Clear(UiColors.Underlay(Parent, _t.Card));
         Th.Fill(g, new Rectangle(0, 0, Width - 1, Height - 1), Th.S(12), _t.Input);
         if (Box.Focused)
             using (var p = Th.Rounded(new RectangleF(0.75f, 0.75f, Width - 2.5f, Height - 2.5f), Th.S(12)))
@@ -496,5 +503,14 @@ internal sealed class TextLabel : Owner
         e.Graphics.Clear(Underlay);
         TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Color ?? T.Text,
             TextFormatFlags.NoPrefix | (Wrap ? TextFormatFlags.WordBreak : TextFormatFlags.EndEllipsis));
+    }
+}
+
+internal static class UiColors
+{
+    public static Color Underlay(Control? parent, Color fallback)
+    {
+        for (var c = parent; c != null; c = c.Parent) if (c.BackColor.A == 255) return c.BackColor;
+        return fallback;
     }
 }

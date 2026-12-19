@@ -74,7 +74,7 @@ internal sealed class ToggleSwitch : FluentControl
         bool on = _checked && Enabled;
         Color fill = on ? (Hover ? T.AccentHover : T.Accent) : (Hover ? T.CardHover : Color.Transparent);
         Color border = on ? fill : (Enabled ? T.Muted : T.Disabled);
-        FillRounded(g, fill == Color.Transparent ? Parent?.BackColor ?? T.Card : fill, border, track, h / 2);
+        FillRounded(g, fill == Color.Transparent ? BackOf(Parent, T.Card) : fill, border, track, h / 2);
         int d = _checked ? S(18) : Pressed || Hover ? S(16) : S(14);
         int cx = _checked ? track.Right - h / 2 : track.Left + h / 2;
         var knob = new Rectangle(cx - d / 2, track.Top + (h - d) / 2, d, d);
@@ -126,11 +126,11 @@ internal sealed class FluentButton : FluentControl
         var r = new Rectangle(0, 0, Width, Height);
         Color fill, border, fg;
         if (Underlay != Color.Transparent) // transparent: WinForms already painted the parent under us
-            using (var bg = new SolidBrush(Underlay ?? Parent?.BackColor ?? T.Card)) g.FillRectangle(bg, r);
+            PaintBack(g, Underlay ?? BackOf(Parent, T.Card), r);
         if (!Enabled) { fill = T.Input; border = Color.Empty; fg = T.Disabled; }
         else if (Segment)
         {
-            var idle = Parent?.BackColor == T.Back ? T.Card : T.Input;
+            var idle = BackOf(Parent, T.Card) == T.Back ? T.Card : T.Input;
             fill = Selected ? T.Pill : Hover ? Blend(idle, T.Text, 0.05f) : idle;
             border = Color.Empty; fg = Selected ? Color.White : T.Text;
         }
@@ -141,7 +141,7 @@ internal sealed class FluentButton : FluentControl
         }
         else
         {
-            var baseFill = Parent?.BackColor == T.Back ? T.Card : T.Input;
+            var baseFill = BackOf(Parent, T.Card) == T.Back ? T.Card : T.Input;
             fill = Pressed ? Blend(baseFill, T.Text, 0.1f) : Hover ? Blend(baseFill, T.Text, 0.05f) : baseFill;
             border = Color.Empty; fg = T.Text;
         }
@@ -199,7 +199,7 @@ internal sealed class Framed : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Card)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, _t.Card), ClientRectangle);
         bool focus = Inner.ContainsFocus;
         FillRounded(g, _fill, focus ? _t.Accent : _fill == _t.Input ? _t.InputBorder : _fill, new Rectangle(0, 0, Width, Height), _fill == _t.Input ? FieldRadius : S(16));
     }
@@ -330,7 +330,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Back)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, _t.Back), ClientRectangle);
         var fill = Clickable && _hover ? _t.CardHover : _t.Card;
         // Joined cards: extend the rounded rect past the shared edge so only outer corners are round.
         int top = JoinTop ? -Radius : 0, extra = (JoinTop ? Radius : 0) + (JoinBottom ? Radius : 0);
@@ -384,7 +384,7 @@ internal class CardPanel : Panel
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Back)) e.Graphics.FillRectangle(bg, ClientRectangle);
+        PaintBack(e.Graphics, BackOf(Parent, _t.Back), ClientRectangle);
         int r = Radius, top = AttachToPrevious ? -r : 0;
         FillRounded(e.Graphics, Fill ?? _t.Card, Border ?? _t.CardBorder, new Rectangle(0, top, Width, Height - top), r);
         if (AttachToPrevious)
@@ -413,7 +413,7 @@ internal sealed class NavItem : FluentControl
     {
         var g = e.Graphics;
         Prepare(g);
-        using (var bg = new SolidBrush(Parent?.BackColor ?? T.Back)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, T.Back), ClientRectangle);
         if (_selected || Hover)
             FillRounded(g, _selected ? T.NavSelected : T.NavHover, Color.Empty, new Rectangle(0, S(1), Width, Height - S(2)), S(12));
         var color = _selected ? T.Text : T.Muted;
@@ -448,8 +448,8 @@ internal sealed class Badge : FluentControl
     {
         var g = e.Graphics;
         Prepare(g);
-        using (var bg = new SolidBrush(Parent?.BackColor ?? T.Card)) g.FillRectangle(bg, ClientRectangle);
-        var fill = Blend(Parent?.BackColor ?? T.Card, Tint, T.Dark ? 0.22f : 0.12f);
+        PaintBack(g, BackOf(Parent, T.Card), ClientRectangle);
+        var fill = Blend(BackOf(Parent, T.Card), Tint, T.Dark ? 0.22f : 0.12f);
         FillRounded(g, fill, Color.Empty, new Rectangle(0, 0, Width, Height), Height / 2);
         TextRenderer.DrawText(g, Text, Caption, ClientRectangle, Tint,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -652,7 +652,7 @@ internal sealed class ComboField : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Card)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, _t.Card), ClientRectangle);
         var fill = _hover && _box == null ? Blend(_t.Input, _t.Text, 0.04f) : _t.Input;
         bool focus = ContainsFocus && _box != null;
         FillRounded(g, fill, focus ? _t.Accent : _t.InputBorder, new Rectangle(0, 0, Width, Height), FieldRadius);

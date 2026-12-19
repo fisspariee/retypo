@@ -1151,7 +1151,7 @@ internal sealed class ProviderRow : Panel, IAutoHeight
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using (var bg = new SolidBrush(Parent?.BackColor ?? _t.Back)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, _t.Back), ClientRectangle);
         int radius = Theme.CardRadius;
         FillRounded(g, _hover ? _t.CardHover : _t.Card, _t.CardBorder, new Rectangle(0, 0, Width, Height + (Expanded ? radius : 0)), radius);
 
@@ -1221,7 +1221,7 @@ internal sealed class StatusPill : FluentControl
     {
         var g = e.Graphics;
         Prepare(g);
-        using (var bg = new SolidBrush(Parent?.BackColor ?? T.Back)) g.FillRectangle(bg, ClientRectangle);
+        PaintBack(g, BackOf(Parent, T.Back), ClientRectangle);
         Theme.FillRounded(g, Hover ? T.CardHover : T.Card, Color.Empty, new Rectangle(0, 0, Width, Height), Height / 2);
         var dot = new Rectangle(S(20), Height / 2 - S(5), S(10), S(10));
         using (var b = new SolidBrush(On ? T.Good : T.Disabled)) g.FillEllipse(b, dot);
