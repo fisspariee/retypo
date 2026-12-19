@@ -66,6 +66,10 @@ public sealed class AppConfig
     public string UpdateMode { get; set; } = UpdateModes.Ask;
     /// <summary>Version that last ran, to say "updated to X" once.</summary>
     public string LastVersion { get; set; } = "";
+    /// <summary>Programs where only the typing-time layout fix is off (the hotkey still works).</summary>
+    public List<string> LiveExcludedApps { get; set; } = new();
+    /// <summary>One-time clean-ups already applied to this file.</summary>
+    public int Migrations { get; set; }
 
     public List<string> ExcludedApps { get; set; } = new()
     {
@@ -85,10 +89,6 @@ public sealed class AppConfig
         new() { Name = "Groq gpt-oss-120b", BaseUrl = "https://api.groq.com/openai/v1",
                 Model = "openai/gpt-oss-120b", ApiKey = "PASTE_GROQ_KEY_HERE",
                 ExtraBody = new JsonObject { ["reasoning_effort"] = "low" } },
-        new() { Name = "OpenRouter Gemma 4 31B (free)", BaseUrl = "https://openrouter.ai/api/v1",
-                Model = "google/gemma-4-31b-it:free", ApiKey = "PASTE_OPENROUTER_KEY_HERE", ExtraBody = new JsonObject() },
-        new() { Name = "OpenRouter: любая бесплатная", BaseUrl = "https://openrouter.ai/api/v1",
-                Model = "openrouter/free", ApiKey = "PASTE_OPENROUTER_KEY_HERE", ExtraBody = new JsonObject() },
         new() { Name = "Gemini Gemma 4 (запасная)", Enabled = false,
                 BaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/",
                 Model = "gemma-4-31b-it", ApiKey = "PASTE_GEMINI_KEY_HERE", ExtraBody = new JsonObject() },
@@ -145,6 +145,15 @@ public sealed class AppConfig
         cfg.Languages ??= new() { "ru", "uk", "en" };
         cfg.ExcludedApps ??= new();
         cfg.LiveIgnoreWords ??= new();
+        cfg.LiveExcludedApps ??= new();
+        if (cfg.Migrations < 1)
+        {
+            // 2.5.6: the free OpenRouter models mostly answer "rate limit" or slowly, which delays the fallback. Off, key kept.
+            foreach (var p in cfg.Providers)
+                if (p.Model is "openrouter/free" or "google/gemma-4-31b-it:free") p.Enabled = false;
+            cfg.Migrations = 1;
+            try { cfg.Save(path); } catch (Exception e) { Log.Write("migration save: " + e.Message); }
+        }
         cfg.WhenNothingSelected = NothingSelected.Normalize(cfg.WhenNothingSelected);
         if (!cfg.SelectLineIfNothingSelected && cfg.WhenNothingSelected == NothingSelected.All) cfg.WhenNothingSelected = NothingSelected.None; // old switch was off
         foreach (var p in cfg.Providers) // English names of the old presets

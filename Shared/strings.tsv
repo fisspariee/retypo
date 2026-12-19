@@ -374,3 +374,27 @@ Retypo обновлён до версии {0} и снова работает в 
 Язык интерфейса	Мова інтерфейсу	Interface language
 OpenRouter: любая бесплатная	OpenRouter: будь-яка безкоштовна	OpenRouter: any free model
 Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4 (backup)
+При наборе	Під час набору	While typing
+слов в нужной раскладке	слів у потрібній розкладці	words put in the right layout
+Нейросетью	Нейромережею	By AI
+исправлений по горячей клавише	виправлень гарячою клавішею	fixes with the hotkey
+Исправление при наборе	Виправлення під час набору	Fix while typing
+слово, ник, термин	слово, нік, термін	word, nickname, term
+Не переключать эти слова	Не перемикати ці слова	Don't switch these words
+Ники, термины и слова, которые вы вернули через Ctrl+Alt+Z сразу после переключения	Ніки, терміни та слова, які ви повернули через Ctrl+Alt+Z одразу після перемикання	Nicknames, terms and words you put back with Ctrl+Alt+Z right after a switch
+Не исправлять при наборе в программах	Не виправляти під час набору в програмах	Don't fix while typing in these programs
+Горячая клавиша там работает. Добавить текущую программу можно и из меню в трее	Гаряча клавіша там працює. Додати поточну програму можна й з меню в треї	The hotkey still works there. You can also add the current program from the tray menu
+Программы без Retypo	Програми без Retypo	Programs without Retypo
+Снова переключать это слово	Знову перемикати це слово	Switch this word again
+Снова исправлять в этой программе	Знову виправляти в цій програмі	Fix in this program again
+Возобновить (пауза до перезапуска)	Відновити (пауза до перезапуску)	Resume (paused until restart)
+Возобновить (пауза до {0:HH:mm})	Відновити (пауза до {0:HH:mm})	Resume (paused until {0:HH:mm})
+Пауза на 15 минут	Пауза на 15 хвилин	Pause for 15 minutes
+Пауза на 1 час	Пауза на 1 годину	Pause for 1 hour
+Пауза до перезапуска	Пауза до перезапуску	Pause until restart
+Не исправлять в {0}	Не виправляти в {0}	Don't fix in {0}
+Исправление при наборе снова работает	Виправлення під час набору знову працює	Fixing while typing is back on
+Исправление при наборе на паузе до перезапуска. Горячая клавиша работает	Виправлення під час набору на паузі до перезапуску. Гаряча клавіша працює	Fixing while typing is paused until restart. The hotkey still works
+Исправление при наборе на паузе до {0:HH:mm}. Горячая клавиша работает	Виправлення під час набору на паузі до {0:HH:mm}. Гаряча клавіша працює	Fixing while typing is paused until {0:HH:mm}. The hotkey still works
+В {0} раскладка при наборе больше не исправляется	У {0} розкладка під час набору більше не виправляється	The layout is no longer fixed while typing in {0}
+ · набор на паузе	 · набір на паузі	 · typing fix paused

@@ -24,6 +24,8 @@ internal sealed class Stats
     private const int KeepRecent = 300;
 
     public int Total { get; set; }
+    /// <summary>Words fixed while typing (the layout switch), part of <see cref="Total"/>.</summary>
+    public int LiveWords { get; set; }
     public long TotalChars { get; set; }
     /// <summary>Fixes per day, key "yyyy-MM-dd".</summary>
     public Dictionary<string, int> Daily { get; set; } = new();
@@ -65,9 +67,10 @@ internal sealed class Stats
     private DateTime _lastLiveSave;
 
     /// <summary>A word switched while typing: counted in the totals, but not listed among recent fixes.</summary>
-    public void AddLive(int chars)
+    public void AddLive(int chars, int words = 1)
     {
         Total++;
+        LiveWords += words;
         TotalChars += chars;
         var day = DateTime.Now.ToString("yyyy-MM-dd");
         Daily[day] = Daily.GetValueOrDefault(day) + 1;
@@ -96,6 +99,7 @@ internal sealed class Stats
     {
         var s = new Stats();
         var rnd = new Random(7);
+        s.LiveWords = 1284;
         var now = DateTime.Now;
         string[] apps = { "telegram.exe", "chrome.exe", "discord.exe", "winword.exe", "code.exe" };
         string[] providers = { "Gemini Flash-Lite", "Gemini Flash-Lite", "Gemini Flash-Lite", "Groq gpt-oss-120b", "local" };

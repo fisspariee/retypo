@@ -143,7 +143,12 @@ internal sealed class AutoSwitch : IDisposable
         if (!cfg.LiveLayoutFix || !_enabled() || _busy) { Reset(); return false; }
 
         var hwnd = GetForegroundWindow();
-        if (hwnd != _hwnd) { Reset(); _hwnd = hwnd; _last = null; _stickyYes = IntPtr.Zero; }
+        if (hwnd != _hwnd)
+        {
+            Reset(); _hwnd = hwnd; _last = null; _stickyYes = IntPtr.Zero;
+            var app = Native.ForegroundProcessName();
+            if (app.Length > 0 && !app.Equals("retypo.exe", StringComparison.OrdinalIgnoreCase)) LastApp = app;
+        }
 
         if (Down(0x11) || Down(0x12) || Down(0x5B) || Down(0x5C)) // shortcuts
         {
@@ -190,7 +195,8 @@ internal sealed class AutoSwitch : IDisposable
         var targets = cfg.Languages.Where(l => l != cur && (l == "en") != (cur == "en")).ToList(); // only Latin <-> Cyrillic
         var cands = targets.Select(l => (KeyMap.Text(keys, l, caps), l)).ToList();
         var result = cands.Count == 0 ? null : fixer.FixLive(typed, cur, cands, _prevLang, _recentCyr);
-        if (result == null || cfg.LiveIgnoreWords.Contains(typed.ToLowerInvariant()) || KeyMap.ScreenLength(hkl, keys) < 0)
+        if (result == null || cfg.LiveIgnoreWords.Contains(typed.ToLowerInvariant()) ||
+            cfg.LiveIgnoreWords.Contains(Core(result.Value.text).ToLowerInvariant()) || KeyMap.ScreenLength(hkl, keys) < 0)
         {
             _prevLang = fixer.IsWord(typed, cur) ? cur : null;
             _history.Add(new PrevWord(keys, typed, cur, caps));
@@ -229,7 +235,7 @@ internal sealed class AutoSwitch : IDisposable
             var w = _history[i];
             if (w.Lang != cur || KeyMap.ScreenLength(hkl, w.Keys) < 0 || cfg.LiveIgnoreWords.Contains(w.Typed.ToLowerInvariant())) break;
             var conv = KeyMap.Text(w.Keys, lang, w.Caps);
-            if (!fixer.FixBefore(w.Typed, cur, conv, lang)) break;
+            if (cfg.LiveIgnoreWords.Contains(Core(conv).ToLowerInvariant()) || !fixer.FixBefore(w.Typed, cur, conv, lang)) break;
             before.Insert(0, (w.Typed, conv, KeyMap.ScreenLength(hkl, w.Keys)));
         }
         if (Environment.GetEnvironmentVariable("RETYPO_LIVE_DEBUG") == "1")
@@ -290,13 +296,17 @@ internal sealed class AutoSwitch : IDisposable
 
     // ------------------------------------------------------------ where it may work
     private string _exHwndApp = "";
+    /// <summary>The program typed in last (for the tray's "not in this program").</summary>
+    public volatile string LastApp = "";
+
+    private static string Core(string word) => word.Trim(',', '.', '?', '!', ':', ';', '"', '\'', '(', ')');
     private IntPtr _exHwnd;
 
     private bool IsExcluded(AppConfig cfg, IntPtr hwnd)
     {
         if (hwnd != _exHwnd) { _exHwnd = hwnd; _exHwndApp = Native.ForegroundProcessName(); }
         var app = _exHwndApp;
-        return app.Length == 0 || cfg.ExcludedApps.Any(a =>
+        return app.Length == 0 || cfg.ExcludedApps.Concat(cfg.LiveExcludedApps).Any(a =>
             string.Equals(a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a : a + ".exe", app, StringComparison.OrdinalIgnoreCase));
     }
 

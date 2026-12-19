@@ -53,10 +53,15 @@ internal sealed class TrayApp : ApplicationContext
             foreach (ToolStripItem item in menu.Items) if (item.Tag is string ru) item.Text = L.T(ru); // and the language
         };
         var settingsItem = new ToolStripMenuItem(L.T("Настройки…"), null, (_, _) => OpenSettings()) { Font = Theme.BodyStrong, Tag = "Настройки…" };
+        var liveItem = new ToolStripMenuItem(L.T("Исправление при наборе")) { Tag = "Исправление при наборе" };
+        liveItem.DropDown = new ToolStripDropDownMenu { Font = Theme.Body, Renderer = new FluentMenuRenderer(Theme.Current()), ShowImageMargin = false, ShowCheckMargin = true };
+        liveItem.DropDownOpening += (_, _) => FillLiveMenu(liveItem);
+        liveItem.DropDownItems.Add("…"); // filled when opened
         menu.Items.AddRange(new ToolStripItem[]
         {
             settingsItem,
             _enabledItem,
+            liveItem,
             new ToolStripSeparator(),
             new ToolStripMenuItem(L.T("Открыть config.json"), null, (_, _) => Open(AppConfig.ConfigPath)) { Tag = "Открыть config.json" },
             new ToolStripMenuItem(L.T("Перечитать config.json"), null, (_, _) => Reload()) { Tag = "Перечитать config.json" },
@@ -90,8 +95,8 @@ internal sealed class TrayApp : ApplicationContext
             if (id == IdFix) _ = _fixer.FixAsync();
             else if (id == IdUndo && !_auto.TryUndo()) _ = _fixer.UndoAsync();
         };
-        _auto = new AutoSwitch(() => _fixer.Config, () => _fixer.LayoutReady, () => _fixer.Enabled,
-            (_, word) => _fixer.Stats.AddLive(word.Length));
+        _auto = new AutoSwitch(() => _fixer.Config, () => _fixer.LayoutReady, () => _fixer.Enabled && !LivePaused,
+            (_, word) => _fixer.Stats.AddLive(word.Length, word.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length));
         var hkError = RegisterHotkeys();
 
         bool noKey = cfg.UseAi && !cfg.Providers.Any(p => p.Enabled && p.HasKey);
@@ -215,7 +220,8 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     private void UpdateTooltip() =>
-        _tray.Text = _fixer.Enabled ? $"Retypo — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" : L.T("Retypo (выключен)");
+        _tray.Text = !_fixer.Enabled ? L.T("Retypo (выключен)")
+            : $"Retypo — {Hotkey.Pretty(_fixer.Config.HotkeyFix)}" + (LivePaused ? L.T(" · набор на паузе") : "");
 
     private void Notify(string message, bool isError) => Notify(message, isError, null);
 
@@ -223,6 +229,68 @@ internal sealed class TrayApp : ApplicationContext
     {
         _balloonClick = onClick;
         _tray.ShowBalloonTip(isError ? 5000 : 1500, "Retypo", message, isError ? ToolTipIcon.Warning : ToolTipIcon.None);
+    }
+
+    // ------------------------------------------------------------ typing-time fix: pause
+    private DateTime _livePausedUntil = DateTime.MinValue;
+    private bool LivePaused => DateTime.Now < _livePausedUntil;
+
+    private void FillLiveMenu(ToolStripMenuItem parent)
+    {
+        var items = parent.DropDownItems;
+        items.Clear();
+        ((ToolStripDropDownMenu)parent.DropDown).Renderer = new FluentMenuRenderer(Theme.Current());
+        var cfg = _fixer.Config;
+        items.Add(new ToolStripMenuItem(L.T("Включено"), null, (_, _) => SetLive(c => c.LiveLayoutFix = !c.LiveLayoutFix)) { Checked = cfg.LiveLayoutFix });
+        if (!cfg.LiveLayoutFix) return;
+        items.Add(new ToolStripSeparator());
+        if (LivePaused)
+            items.Add(new ToolStripMenuItem(_livePausedUntil == DateTime.MaxValue
+                ? L.T("Возобновить (пауза до перезапуска)")
+                : L.F("Возобновить (пауза до {0:HH:mm})", _livePausedUntil), null, (_, _) => PauseLive(null)));
+        else
+        {
+            items.Add(new ToolStripMenuItem(L.T("Пауза на 15 минут"), null, (_, _) => PauseLive(TimeSpan.FromMinutes(15))));
+            items.Add(new ToolStripMenuItem(L.T("Пауза на 1 час"), null, (_, _) => PauseLive(TimeSpan.FromHours(1))));
+            items.Add(new ToolStripMenuItem(L.T("Пауза до перезапуска"), null, (_, _) => PauseLive(TimeSpan.MaxValue)));
+        }
+        var app = _auto?.LastApp ?? "";
+        if (app.Length > 0)
+        {
+            items.Add(new ToolStripSeparator());
+            bool off = cfg.LiveExcludedApps.Contains(app, StringComparer.OrdinalIgnoreCase);
+            items.Add(new ToolStripMenuItem(L.F("Не исправлять в {0}", app), null, (_, _) => ToggleLiveApp(app)) { Checked = off });
+        }
+    }
+
+    private void PauseLive(TimeSpan? span)
+    {
+        _livePausedUntil = span == null ? DateTime.MinValue : span == TimeSpan.MaxValue ? DateTime.MaxValue : DateTime.Now + span.Value;
+        UpdateTooltip();
+        if (span == null) Notify(L.T("Исправление при наборе снова работает"), false);
+        else Notify(span == TimeSpan.MaxValue ? L.T("Исправление при наборе на паузе до перезапуска. Горячая клавиша работает")
+                                              : L.F("Исправление при наборе на паузе до {0:HH:mm}. Горячая клавиша работает", _livePausedUntil), false);
+    }
+
+    private void SetLive(Action<AppConfig> change)
+    {
+        var cfg = _fixer.Config;
+        change(cfg);
+        try { cfg.Save(); } catch (Exception e) { Notify(L.T("Не удалось сохранить настройки: ") + e.Message, true); }
+        _fixer.Reconfigure(cfg);
+        _settings?.Close(); // its copy of the settings is out of date now
+    }
+
+    private void ToggleLiveApp(string app)
+    {
+        var cfg = _fixer.Config;
+        if (cfg.LiveExcludedApps.RemoveAll(a => a.Equals(app, StringComparison.OrdinalIgnoreCase)) == 0)
+        {
+            if (_settings != null) { _settings.AddLiveExcludedApp(app); return; } // saves and applies through the window
+            cfg.LiveExcludedApps.Add(app);
+            Notify(L.F("В {0} раскладка при наборе больше не исправляется", app), false);
+        }
+        SetLive(_ => { });
     }
 
     private void ToggleEnabled() => SetEnabled(!_fixer.Enabled);

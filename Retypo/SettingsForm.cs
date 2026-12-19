@@ -103,7 +103,15 @@ internal sealed class SettingsForm : Form
         if (DisableSave) return;
         try
         {
-            if (LiveIgnoreSource != null) _cfg.LiveIgnoreWords = LiveIgnoreSource(); // words undone while the window was open
+            if (LiveIgnoreSource != null)
+            {
+                // Words undone while the window was open join the list; words deleted here stay deleted.
+                var running = LiveIgnoreSource();
+                _liveSeen ??= new HashSet<string>(_cfg.LiveIgnoreWords);
+                foreach (var w in running)
+                    if (!_liveSeen.Contains(w) && !_cfg.LiveIgnoreWords.Contains(w)) _cfg.LiveIgnoreWords.Add(w);
+                _liveSeen = new HashSet<string>(running);
+            }
             _cfg.Save();
             SavedAny = true;
             _apply?.Invoke(Clone(_cfg));
@@ -131,24 +139,10 @@ internal sealed class SettingsForm : Form
 
         _navList = new Panel { Dock = DockStyle.Fill, BackColor = _t.Sidebar };
 
-        // Bottom: promo card like "Upgrade to Pro" in the reference, then service links.
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(330), BackColor = _t.Sidebar };
-        var promo = new Panel { Bounds = new Rectangle(0, 0, S(218), S(168)), BackColor = _t.Sidebar };
-        promo.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            _t.PaintInk(g, new Rectangle(0, 0, promo.Width, promo.Height), S(18));
-            TextRenderer.DrawText(g, L.T("Проверьте Retypo"), BodyStrong, new Rectangle(0, S(18), promo.Width, S(24)), _t.InkText, TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(g, L.T("Вставьте текст с ошибками и посмотрите результат"), Caption,
-                new Rectangle(S(16), S(46), promo.Width - S(32), S(40)), _t.InkMuted, TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak);
-        };
-        var tryBtn = new FluentButton(_t, L.T("Попробовать")) { Segment = true, Selected = true, Underlay = Color.Transparent };
-        tryBtn.Location = new Point((promo.Width - tryBtn.Width) / 2, S(108));
-        tryBtn.Click += (_, _) => ShowPage(PageTry);
-        promo.Controls.Add(tryBtn);
-        bottom.Controls.Add(promo);
+        // Bottom: service links.
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(110), BackColor = _t.Sidebar };
 
-        int y = S(196);
+        int y = S(10);
         void Link(string icon, string text, Action action)
         {
             var item = new NavItem(_t, icon, text) { Bounds = new Rectangle(0, y, S(218), S(42)) };
@@ -218,7 +212,22 @@ internal sealed class SettingsForm : Form
     /// <summary>Opens the window again on a page (after the interface language changed).</summary>
     public Action<int>? Reopen { get; set; }
     /// <summary>The running app's list of words not to switch (it grows while typing).</summary>
-    public Func<List<string>>? LiveIgnoreSource { get; set; }
+    public Func<List<string>>? LiveIgnoreSource
+    {
+        get => _liveSource;
+        set { _liveSource = value; _liveSeen = value == null ? null : new HashSet<string>(value()); }
+    }
+    private Func<List<string>>? _liveSource;
+    private HashSet<string>? _liveSeen;
+
+    /// <summary>The tray menu turned the typing fix off for a program while this window is open.</summary>
+    public void AddLiveExcludedApp(string exe)
+    {
+        if (_cfg.LiveExcludedApps.Contains(exe, StringComparer.OrdinalIgnoreCase)) return;
+        _cfg.LiveExcludedApps.Add(exe);
+        if (_exPage != null) RebuildLiveLists();
+        SaveNow();
+    }
     private int _currentPage;
 
     public void ShowPage(int index)
@@ -394,9 +403,9 @@ internal sealed class SettingsForm : Form
         }
         else cToday.Note = today > 0 ? L.T("первые за два дня") : L.T("пока ни одного");
         var cTotal = new StatCard(_t, L.T("За всё время"), _stats.Total.ToString("N0", Ru), L.F("{0} символов", _stats.TotalChars.ToString("N0", Ru)));
-        double avg = _stats.AverageSeconds();
-        var cAvg = new StatCard(_t, L.T("Среднее время"), avg > 0 ? L.F("{0:0.0} с", avg) : "—", L.T("по последним 50"));
-        var cOk = new StatCard(_t, L.T("Без ошибок"), _stats.Recent.Count > 0 ? $"{_stats.SuccessRate() * 100:0}%" : "—", L.T("из последних 100"));
+        var cAvg = new StatCard(_t, L.T("При наборе"), _stats.LiveWords.ToString("N0", Ru), L.T("слов в нужной раскладке"));
+        int ai = _stats.ByProvider.Where(kv => kv.Key != "local").Sum(kv => kv.Value);
+        var cOk = new StatCard(_t, L.T("Нейросетью"), ai.ToString("N0", Ru), L.T("исправлений по горячей клавише"));
         p.Controls.Add(new HRow(_t, S(124)).Add(cToday).Add(cTotal).Add(cAvg).Add(cOk));
 
         // chart + range pills
@@ -838,26 +847,54 @@ internal sealed class SettingsForm : Form
     {
         var p = Page(L.T("Исключения"));
         _exPage = p;
+        // ---- typing-time layout fix: words and programs
+        p.Controls.Add(Header(L.T("Исправление при наборе")));
+        var wordBox = new TextBox { BorderStyle = BorderStyle.None, BackColor = _t.Input, ForeColor = _t.Text, Font = Body, PlaceholderText = L.T("слово, ник, термин") };
+        var addWord = new FluentButton(_t, L.T("Добавить"), true, Glyph.Add);
+        void AddWord()
+        {
+            var w = wordBox.Text.Trim().ToLowerInvariant();
+            if (w.Length == 0 || w.Contains(' ') || _cfg.LiveIgnoreWords.Contains(w)) return;
+            _cfg.LiveIgnoreWords.Add(w);
+            wordBox.Text = "";
+            RebuildLiveLists();
+            Changed();
+        }
+        addWord.Click += (_, _) => AddWord();
+        wordBox.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddWord(); } };
+        _wordsCard = Card(Glyph.Text, L.T("Не переключать эти слова"),
+            L.T("Ники, термины и слова, которые вы вернули через Ctrl+Alt+Z сразу после переключения"),
+            Row(new Framed(_t, wordBox, S(200)), addWord));
+        p.Controls.Add(_wordsCard);
+
+        var livePick = AppPicker();
+        var addLive = new FluentButton(_t, L.T("Добавить"), true, Glyph.Add);
+        addLive.Click += (_, _) =>
+        {
+            var n = ExeName(livePick.Text);
+            if (n.Length == 0 || _cfg.LiveExcludedApps.Contains(n, StringComparer.OrdinalIgnoreCase)) return;
+            _cfg.LiveExcludedApps.Add(n);
+            livePick.Text = "";
+            RebuildLiveLists();
+            Changed();
+        };
+        _liveAppsCard = Card(Glyph.Keyboard, L.T("Не исправлять при наборе в программах"),
+            L.T("Горячая клавиша там работает. Добавить текущую программу можно и из меню в трее"),
+            Row(livePick, addLive));
+        p.Controls.Add(_liveAppsCard);
+        RebuildLiveLists();
+
+        // ---- programs where Retypo does nothing
+        p.Controls.Add(Header(L.T("Программы без Retypo")));
         p.Controls.Add(Note(L.T("В этих программах горячая клавиша ничего не делает: игры, терминалы, менеджеры паролей. ") +
                             L.T("Поля для паролей Retypo пропускает везде сам.")));
 
-        var pick = new ComboField(_t, true, S(240));
-        pick.Box!.PlaceholderText = L.T("выберите или впишите имя");
-        pick.DropDownOpening += (_, _) =>
-        {
-            if (pick.Items.Count > 0) return;
-            var names = Process.GetProcesses()
-                .Where(pr => { try { return pr.MainWindowHandle != IntPtr.Zero; } catch { return false; } })
-                .Select(pr => pr.ProcessName.ToLowerInvariant() + ".exe")
-                .Where(n => n != "retypo.exe").Distinct().OrderBy(n => n);
-            foreach (var n in names) pick.Items.Add(n);
-        };
+        var pick = AppPicker();
         var add = new FluentButton(_t, L.T("Добавить"), true, Glyph.Add);
         add.Click += (_, _) =>
         {
-            var n = pick.Text.Trim().ToLowerInvariant();
+            var n = ExeName(pick.Text);
             if (n.Length == 0) return;
-            if (!n.EndsWith(".exe")) n += ".exe";
             if (_cfg.ExcludedApps.Contains(n, StringComparer.OrdinalIgnoreCase)) return;
             _cfg.ExcludedApps.Add(n);
             pick.Text = "";
@@ -871,6 +908,65 @@ internal sealed class SettingsForm : Form
         p.Controls.Add(Header(L.T("Сейчас исключены")));
         RebuildExcluded();
         return p;
+    }
+
+    private SettingCard _wordsCard = null!, _liveAppsCard = null!;
+    private readonly List<SettingCard> _wordCards = new(), _liveAppCards = new();
+
+    private static string ExeName(string text)
+    {
+        var n = text.Trim().ToLowerInvariant();
+        return n.Length == 0 || n.EndsWith(".exe") ? n : n + ".exe";
+    }
+
+    /// <summary>Editable list of running programs.</summary>
+    private ComboField AppPicker()
+    {
+        var pick = new ComboField(_t, true, S(240));
+        pick.Box!.PlaceholderText = L.T("выберите или впишите имя");
+        pick.DropDownOpening += (_, _) =>
+        {
+            if (pick.Items.Count > 0) return;
+            var names = Process.GetProcesses()
+                .Where(pr => { try { return pr.MainWindowHandle != IntPtr.Zero; } catch { return false; } })
+                .Select(pr => pr.ProcessName.ToLowerInvariant() + ".exe")
+                .Where(n => n != "retypo.exe").Distinct().OrderBy(n => n);
+            foreach (var n in names) pick.Items.Add(n);
+        };
+        return pick;
+    }
+
+    /// <summary>The words not to switch and the programs without the typing fix, as rows under their cards.</summary>
+    private void RebuildLiveLists()
+    {
+        void Fill(List<SettingCard> cards, SettingCard head, IEnumerable<string> items, string glyph, string tip, Action<string> remove)
+        {
+            foreach (var c in cards) { _exPage.Controls.Remove(c); c.Dispose(); }
+            cards.Clear();
+            foreach (var item in items)
+            {
+                var del = new FluentButton(_t, "", false, Glyph.Delete);
+                new ToolTip().SetToolTip(del, tip);
+                var name = item;
+                del.Click += (_, _) => { remove(name); RebuildLiveLists(); Changed(); };
+                var card = Card(glyph, item, null, del);
+                card.MinHeight = S(48);
+                cards.Add(card);
+            }
+            Join(new[] { head }.Concat(cards).ToArray());
+            int at = _exPage.Controls.GetChildIndex(head);
+            for (int i = 0; i < cards.Count; i++)
+            {
+                _exPage.Controls.Add(cards[i]);
+                _exPage.Controls.SetChildIndex(cards[i], at + 1 + i);
+            }
+        }
+        Fill(_wordCards, _wordsCard, _cfg.LiveIgnoreWords.OrderBy(w => w), Glyph.Text, L.T("Снова переключать это слово"),
+            w => _cfg.LiveIgnoreWords.RemoveAll(x => x == w));
+        Fill(_liveAppCards, _liveAppsCard, _cfg.LiveExcludedApps.OrderBy(a => a), Glyph.App, L.T("Снова исправлять в этой программе"),
+            a => _cfg.LiveExcludedApps.RemoveAll(x => x == a));
+        _liveAppsCard.Margin = new Padding(0, S(14), 0, 0);
+        _exPage.PerformLayout();
     }
 
     private void RebuildExcluded()
