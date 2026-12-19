@@ -398,3 +398,6 @@ Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4
 Исправление при наборе на паузе до {0:HH:mm}. Горячая клавиша работает	Виправлення під час набору на паузі до {0:HH:mm}. Гаряча клавіша працює	Fixing while typing is paused until {0:HH:mm}. The hotkey still works
 В {0} раскладка при наборе больше не исправляется	У {0} розкладка під час набору більше не виправляється	The layout is no longer fixed while typing in {0}
  · набор на паузе	 · набір на паузі	 · typing fix paused
+Значок появится в трее возле часов. Нажмите Ctrl+Alt+F в любом поле: Retypo исправит весь текст, выделять ничего не нужно. 	Значок з'явиться в треї біля годинника. Натисніть Ctrl+Alt+F у будь-якому полі: Retypo виправить увесь текст, виділяти нічого не треба. 	Its icon appears in the tray next to the clock. Press Ctrl+Alt+F in any text field: Retypo fixes all the text, no need to select anything. 
+Работаю. {0} исправит весь текст в поле, выделять не нужно	Працюю. {0} виправить увесь текст у полі, виділяти не треба	Running. {0} fixes all the text in the field, no need to select it
+Пока пусто. Нажмите горячую клавишу в любом поле с текстом: выделять ничего не нужно.	Поки порожньо. Натисніть гарячу клавішу в будь-якому полі з текстом: виділяти нічого не треба.	Nothing yet. Press the hotkey in any text field: no need to select anything.

@@ -26,7 +26,7 @@ internal sealed class ReleaseFile
 internal sealed class ReleaseManifest
 {
     /// <summary>Public GitHub repository that holds the release files.</summary>
-    public const string Repo = "fisspariee/retypo-releases";
+    public const string Repo = "fisspariee/retypo";
     public const string ManifestName = "retypo-release.txt", SignatureName = "retypo-release.sig";
     public const string AppExe = "Retypo.exe", SetupExe = "RetypoSetup.exe";
     private const string Header = "retypo-release 1";

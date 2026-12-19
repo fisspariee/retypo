@@ -271,7 +271,7 @@ internal sealed class RecentTable : DashCard
 
         if (_rows.Count == 0)
         {
-            TextRenderer.DrawText(g, L.T("Пока пусто. Выделите текст в любой программе и нажмите горячую клавишу."), Body,
+            TextRenderer.DrawText(g, L.T("Пока пусто. Нажмите горячую клавишу в любом поле с текстом: выделять ничего не нужно."), Body,
                 new Rectangle(left, y, w, S(RowH)), T.Muted, TextFormatFlags.VerticalCenter);
             return;
         }

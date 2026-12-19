@@ -106,7 +106,7 @@ internal sealed class TrayApp : ApplicationContext
         else if (noKey) Notify(L.T("Нужен бесплатный ключ нейросети — открываю настройки. Раскладка уже исправляется."), false);
         else Notify(cfg.LiveLayoutFix
             ? L.F("Работаю. Раскладка исправляется при наборе, {0} исправит весь текст", Hotkey.Pretty(cfg.HotkeyFix))
-            : L.F("Работаю. Выделите текст и нажмите {0}", Hotkey.Pretty(cfg.HotkeyFix)), false);
+            : L.F("Работаю. {0} исправит весь текст в поле, выделять не нужно", Hotkey.Pretty(cfg.HotkeyFix)), false);
         Log.Write("started");
 
         if (noKey && configError == null)

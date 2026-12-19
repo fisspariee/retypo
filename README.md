@@ -16,9 +16,14 @@ everything it needs, and signed automatic updates.
 > whichever is configured). Don't use it on passwords, secrets or anything you wouldn't paste into a chatbot.
 > Free tiers of these services may use your requests to improve their models.
 
+## Download
+
+**[RetypoSetup.exe — latest release](https://github.com/fisspariee/retypo/releases/latest)** (Windows 10/11).
+The source code is this repository; every release also has it as a zip. License: [LICENSE.txt](LICENSE.txt).
+
 ## Quick start
 
-1. Download **RetypoSetup.exe** from the [releases page](https://github.com/fisspariee/retypo-releases/releases/latest)
+1. Download **RetypoSetup.exe** from the [latest release](https://github.com/fisspariee/retypo/releases/latest)
    and run it. It downloads the latest Retypo from GitHub and, if missing, the
    [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) from Microsoft, checks their signatures
    and installs into **Program Files** (or, if you pick "Только для меня", into your profile without admin rights).
@@ -29,7 +34,8 @@ everything it needs, and signed automatic updates.
    - **OpenRouter** — https://openrouter.ai/settings/keys
 3. On first run the settings window opens on the **Нейросети** (AI) page: paste the key, press **Проверить** (Test),
    then **Сохранить** (Save). Later, click the tray icon to open the settings again.
-4. Select some text anywhere and press **Ctrl+Alt+F**.
+4. Press **Ctrl+Alt+F** in any text field. No need to select anything: Retypo takes the whole text of the field
+   (or only the selection, if there is one).
 
 Without any key, only the local layout fix runs (no typos/punctuation).
 
@@ -141,7 +147,7 @@ If the file ever gets corrupted, Retypo keeps a copy (`config.broken-….json`) 
 |---|---|---|
 | Google Gemini API | `gemini-3.1-flash-lite` | Free tier; exact limits per model are shown at https://aistudio.google.com/rate-limit |
 | Groq | `openai/gpt-oss-120b` | ~30 req/min, ~1,000 req/day; very fast |
-| OpenRouter | `google/gemma-4-31b-it:free`, `openrouter/free` | 20 req/min, 50 req/day (1,000/day after a one-time $10 top-up) |
+| OpenRouter | `google/gemma-4-31b-it:free`, `openrouter/free` (off by default: often rate-limited) | 20 req/min, 50 req/day (1,000/day after a one-time $10 top-up) |
 | DeepSeek | — | No reliable free API tier (paid, but very cheap) — not included |
 
 Limits change often. `dotnet run --project Retypo.Tests -- --providers` shows which ones answer with your keys.

@@ -1,7 +1,8 @@
 ﻿# Publishes a signed release to GitHub.
 #   .\release.ps1 -Version 2.4.0 [-Notes "what's new"] [-DryRun]
 # Needs: gh (logged in) and the signing key from .\Retypo.Tests --release-keygen (kept outside the repo).
-param([Parameter(Mandatory)][string]$Version, [string]$Notes = "", [switch]$DryRun)
+param([Parameter(Mandatory)][string]$Version, [string]$Notes = "", [switch]$DryRun, [string]$Mirror = "")
+# -Mirror owner/repo: also publish there (2.5.7 only: copies up to 2.5.6 look for updates in fisspariee/retypo-releases).
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -21,3 +22,4 @@ if ($DryRun) { "Dry run: files ready in $out"; return }
 $body = if ($Notes) { $Notes } else { "Retypo $Version" }
 $body += "`n`nСкачайте **RetypoSetup.exe** и запустите. Установщик сам скачает Retypo и .NET 10 и проверит подписи."
 gh release create "v$Version" $files --repo $repo --title "Retypo $Version" --notes $body
+if ($Mirror) { gh release create "v$Version" $files --repo $Mirror --title "Retypo $Version" --notes ($body + "`n`nНовые версии и исходный код: https://github.com/$repo") }
