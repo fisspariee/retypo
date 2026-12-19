@@ -103,13 +103,17 @@ internal sealed class AutoSwitch : IDisposable
             var k = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
             try
             {
-                if ((k.flags & LLKHF_INJECTED) == 0 && OnKey((ushort)k.vkCode))
+                // Keys sent by programs are ignored (RETYPO_LIVE_INJECTED=1 lets test keys through, never Retypo's own).
+                bool injected = (k.flags & LLKHF_INJECTED) != 0;
+                if ((!injected || (AcceptInjected && k.dwExtraInfo != Native.OwnInput)) && OnKey((ushort)k.vkCode))
                     return (IntPtr)1; // swallow the space: it is typed again after the fixed word
             }
             catch (Exception e) { Log.Write("auto switch: " + e.Message); Reset(); }
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
+
+    private static readonly bool AcceptInjected = Environment.GetEnvironmentVariable("RETYPO_LIVE_INJECTED") == "1";
 
     private static bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
@@ -280,6 +284,9 @@ internal sealed class AutoSwitch : IDisposable
     /// <summary>Focused control is an editable text field and not a password box. Games and other windows: no.</summary>
     private static Task<bool> TextFieldFocusedAsync(IntPtr hwnd)
     {
+        // Classic Windows text boxes (Notepad, dialogs): UI Automation in .NET shows them only as a "pane", so look at the window itself.
+        var native = NativeTextBox(hwnd);
+        if (native != null) return Task.FromResult(native.Value);
         return Task.Run(() =>
         {
             bool ok = false;
@@ -300,6 +307,31 @@ internal sealed class AutoSwitch : IDisposable
             return ok;
         });
     }
+
+    /// <summary>True/false for a focused classic Edit / RichEdit / Scintilla box, null for anything else.</summary>
+    private static bool? NativeTextBox(IntPtr foreground)
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(foreground, out _), ref info) || info.hwndFocus == IntPtr.Zero) return null;
+        var sb = new System.Text.StringBuilder(64);
+        GetClassName(info.hwndFocus, sb, sb.Capacity);
+        var cls = sb.ToString();
+        bool edit = cls.Equals("Edit", StringComparison.OrdinalIgnoreCase);
+        if (!edit && !cls.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase) && !cls.StartsWith("RICHEDIT", StringComparison.Ordinal) &&
+            !cls.Equals("Scintilla", StringComparison.Ordinal)) return null;
+        long style = GetWindowLongPtr(info.hwndFocus, -16).ToInt64();
+        if ((style & 0x0800) != 0) return false;            // ES_READONLY
+        if (edit && (style & 0x0020) != 0) return false;    // ES_PASSWORD
+        return true;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int l, t, r, b; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GUITHREADINFO { public int cbSize, flags; public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret; public RECT rcCaret; }
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hwnd, int index);
 
     // ------------------------------------------------------------ Win32
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);

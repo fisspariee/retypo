@@ -64,6 +64,7 @@ internal static class Native
             {
                 wVk = vk,
                 dwFlags = (up ? KEYEVENTF_KEYUP : 0) | (IsExtended(vk) ? KEYEVENTF_EXTENDEDKEY : 0),
+                dwExtraInfo = OwnInput,
             }
         }
     };
@@ -97,11 +98,14 @@ internal static class Native
                 inputs[n++] = new INPUT
                 {
                     type = INPUT_KEYBOARD,
-                    U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE | (up ? KEYEVENTF_KEYUP : 0) } },
+                    U = new InputUnion { ki = new KEYBDINPUT { wScan = ch, dwFlags = KEYEVENTF_UNICODE | (up ? KEYEVENTF_KEYUP : 0), dwExtraInfo = OwnInput } },
                 };
         }
         if (n > 0) SendInput((uint)n, inputs, Marshal.SizeOf<INPUT>());
     }
+
+    /// <summary>Marks keys Retypo itself sends, so its own typing hook can tell them apart.</summary>
+    public static readonly IntPtr OwnInput = (IntPtr)0x52545950;
 
     public const ushort VK_BACK = 0x08, VK_A = 0x41, VK_RIGHT = 0x27;
 

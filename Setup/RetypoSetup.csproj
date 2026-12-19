@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <!--
     The installer targets .NET Framework 4.8, which is part of every Windows 10/11, so it runs on a clean PC
@@ -13,7 +13,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>RetypoSetup</RootNamespace>
     <AssemblyName>RetypoSetup</AssemblyName>
-    <Version>2.5.2</Version>
+    <Version>2.5.3</Version>
     <Product>Retypo</Product>
     <Description>Retypo installer</Description>
     <ApplicationIcon>..\Retypo\app.ico</ApplicationIcon>
