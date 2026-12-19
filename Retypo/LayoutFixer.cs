@@ -162,28 +162,67 @@ public sealed class LayoutFixer
     /// <paramref name="lang"/>; <paramref name="candidates"/> is what the same keys type in the other layouts.
     /// Stricter than <see cref="Fix"/>: a wrong switch while typing is worse than a missed one.
     /// </summary>
-    public (string text, string lang)? FixLive(string typed, string lang, IEnumerable<(string text, string lang)> candidates, string? prevLang)
+    public (string text, string lang)? FixLive(string typed, string lang, IEnumerable<(string text, string lang)> candidates, string? prevLang, string? recentCyr = null)
     {
         int letters = Letters(typed);
         if (typed.Any(char.IsDigit)) return null;
+        if (letters == 1 && prevLang != null && prevLang != lang && !IsOneLetterWord(typed, lang))
+        {
+            // One letter ("z" → "я", "ш" → "i"): only inside a sentence already in that language.
+            foreach (var (text, l) in candidates)
+                if (l == prevLang && _langs.Contains(l) && IsOneLetterWord(text, l)) return (text, l);
+            return null;
+        }
         double orig = Score(typed, lang);
         if (orig >= (letters >= 3 ? 3.0 : 4.5)) return null; // a normal word as typed
         (string text, string lang, double s)? best = null;
         foreach (var (text, l) in candidates)
         {
             if (!_langs.Contains(l)) continue;
-            double s = Score(text, l) + (l == prevLang ? MajorityBonus : 0);
+            // "там" is Russian and Ukrainian: the Cyrillic language used last on this line wins a close call.
+            double s = Score(text, l) + (l == prevLang ? MajorityBonus : 0) + (l != prevLang && l == recentCyr ? 0.6 : 0);
             if (best == null || s > best.Value.s) best = (text, l, s);
         }
         if (best == null) return null;
         var (bt, bl, bs) = best.Value;
         if (Math.Max(letters, Letters(bt)) < 2) return null;
         if (bl == prevLang) bs -= MajorityBonus;
+        else if (bl == recentCyr) bs -= 0.6;
         letters = Math.Max(letters, Letters(bt)); // "lj,hsq" (5 letters) is "добрый" (6)
         bool ok = letters >= 3
             ? bs >= 2.5 && bs >= orig + 1.5
             : prevLang == bl && bs >= 4.5 && bs >= orig + 2.5; // "yf" → "на" only after another word in that language
         return ok ? (bt, bl) : null;
+    }
+
+    private static readonly Dictionary<string, string> OneLetter = new()
+    {
+        ["en"] = "ai", ["ru"] = "авикосуя", ["uk"] = "авійзуяоі",
+    };
+
+    public static bool IsOneLetterWord(string word, string lang)
+    {
+        var core = Core(word).ToLowerInvariant();
+        return core.Length == 1 && OneLetter.TryGetValue(lang, out var set) && set.Contains(core[0]);
+    }
+
+    /// <summary>
+    /// A word typed just before a word that was switched to <paramref name="toLang"/>, left as typed then
+    /// ("z", "ye", "[p" before "делать"). Now that the sentence's language is known, should it follow?
+    /// </summary>
+    public bool FixBefore(string typed, string lang, string converted, string toLang)
+    {
+        var core = Core(converted);
+        if (core.Length == 0 || core.Any(ch => !char.IsLetter(ch) && ch != '\'' && ch != '-')) return false; // "[p" → "хз" is fine, "1" is not
+        if (typed.Any(char.IsDigit)) return false;
+        if (core.Length == 1) return IsOneLetterWord(converted, toLang) && !IsOneLetterWord(typed, lang);
+        // Symbols that are letters in the other layout ("[p" is "хз"): as typed it isn't a word at all.
+        bool symbols = Letters(typed) < Letters(converted);
+        double so = symbols ? 0 : Score(typed, lang), sc = Score(converted, toLang);
+        if (symbols && core.Length >= 2) return true;
+        if (sc >= MinScore && sc > so + 0.5) return true;   // "ye" → "ну", "oj" → "що"
+        if (so == 0 && sc > 0) return true;                 // "[p" → "хз": nothing as typed, a (rare) word converted
+        return so == 0 && core.Length >= 3;                 // not a word at all: a typo in the wrong layout ("ghtdtn" → "превет")
     }
 
     // ------------------------------------------------------------ main

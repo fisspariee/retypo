@@ -17,6 +17,7 @@ namespace Retypo;
 /// </summary>
 internal sealed class AutoSwitch : IDisposable
 {
+    private sealed record PrevWord((ushort vk, bool shift)[] Keys, string Typed, string Lang, bool Caps);
     private sealed record LastSwitch(string Original, string Converted, IntPtr Hwnd, IntPtr OriginalLayout, DateTime Time);
 
     private readonly Func<AppConfig> _config;
@@ -29,9 +30,11 @@ internal sealed class AutoSwitch : IDisposable
     private readonly WinEventProc _focusProc; // kept alive like the hook delegates
 
     private readonly List<(ushort vk, bool shift)> _keys = new();
+    private readonly List<PrevWord> _history = new(); // words of this line left as typed, each followed by one space
     private bool _dirty;            // the word was edited in a way we can't follow (backspace into the previous word, digits…)
     private IntPtr _hwnd;
-    private string? _prevLang;      // language of the previous word, for 2-letter words like "yf" (на)
+    private string? _prevLang;
+    private string? _recentCyr;     // ru or uk, whichever was typed or switched to last      // language of the previous word, for 2-letter words like "yf" (на)
     private Task<bool>? _fieldOk;   // is the focused control a text field (not a password)? checked when a word starts
     private LastSwitch? _last;
     private int _keysSinceSwitch;
@@ -77,9 +80,10 @@ internal sealed class AutoSwitch : IDisposable
 
     public void Dispose() => _ui?.Post(_ => System.Windows.Forms.Application.ExitThread(), null);
 
-    private void Reset(bool keepLang = false)
+    private void Reset(bool keepLang = false, bool keepHistory = false)
     {
         _keys.Clear();
+        if (!keepHistory) _history.Clear();
         _dirty = false;
         _fieldOk = null;
         if (!keepLang) _prevLang = null;
@@ -92,6 +96,7 @@ internal sealed class AutoSwitch : IDisposable
         {
             Reset(); // the cursor may have moved: the word we were following is gone
             _last = null;
+            _stickyYes = IntPtr.Zero;
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
@@ -113,6 +118,19 @@ internal sealed class AutoSwitch : IDisposable
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
 
+    private static bool IsUndoHotkey(AppConfig cfg, ushort vk)
+    {
+        try
+        {
+            var hk = Hotkey.Parse(cfg.HotkeyUndo);
+            if (hk.Vk != vk) return false;
+            bool ctrl = Down(0x11), alt = Down(0x12), shift = Down(0x10), win = Down(0x5B) || Down(0x5C);
+            return ctrl == ((hk.Modifiers & Native.MOD_CONTROL) != 0) && alt == ((hk.Modifiers & Native.MOD_ALT) != 0) &&
+                   shift == ((hk.Modifiers & Native.MOD_SHIFT) != 0) && win == ((hk.Modifiers & Native.MOD_WIN) != 0);
+        }
+        catch { return false; }
+    }
+
     private static readonly bool AcceptInjected = Environment.GetEnvironmentVariable("RETYPO_LIVE_INJECTED") == "1";
 
     private static bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
@@ -125,19 +143,27 @@ internal sealed class AutoSwitch : IDisposable
         if (!cfg.LiveLayoutFix || !_enabled() || _busy) { Reset(); return false; }
 
         var hwnd = GetForegroundWindow();
-        if (hwnd != _hwnd) { Reset(); _hwnd = hwnd; _last = null; }
+        if (hwnd != _hwnd) { Reset(); _hwnd = hwnd; _last = null; _stickyYes = IntPtr.Zero; }
 
-        if (Down(0x11) || Down(0x12) || Down(0x5B) || Down(0x5C)) { Reset(); _last = null; return false; } // shortcuts
+        if (Down(0x11) || Down(0x12) || Down(0x5B) || Down(0x5C)) // shortcuts
+        {
+            Reset();
+            _stickyYes = IntPtr.Zero;
+            // The undo hotkey itself must not cancel what it is about to undo (the hook sees it before the app does).
+            if (!IsUndoHotkey(cfg, vk)) _keysSinceSwitch++;
+            return false;
+        }
         _keysSinceSwitch++;
 
         if (vk == 0x20) return OnSpace(cfg, hwnd);
         if (vk == 0x08) // Backspace
         {
             if (_keys.Count > 0) _keys.RemoveAt(_keys.Count - 1);
-            else _dirty = true; // now editing the previous word
+            else { _dirty = true; _history.Clear(); } // now editing the previous word
             return false;
         }
         if (vk == 0x0D) { Reset(keepLang: true); return false; } // Enter: new line, same language
+        if (vk is 0x09 or 0x1B) _stickyYes = IntPtr.Zero;           // Tab, Esc: focus may move
         if (!KeyMap.IsTyping(vk)) { Reset(); return false; }        // arrows, Home, Tab, F-keys…
 
         if (_keys.Count == 0 && !_dirty) _fieldOk = FieldCheckFor(hwnd);
@@ -151,7 +177,7 @@ internal sealed class AutoSwitch : IDisposable
         if (_keys.Count == 0 || _dirty) { Reset(keepLang: true); return false; }
         var keys = _keys.ToArray();
         var field = _fieldOk;
-        Reset(keepLang: true);
+        Reset(keepLang: true, keepHistory: true);
 
         var hkl = GetKeyboardLayout(GetWindowThreadProcessId(hwnd, out _));
         var cur = KeyMap.LangOf(hkl);
@@ -160,15 +186,18 @@ internal sealed class AutoSwitch : IDisposable
 
         bool caps = (GetKeyState(0x14) & 1) != 0;
         var typed = KeyMap.Text(keys, cur, caps);
+        if (cur != "en") _recentCyr = cur;
         var targets = cfg.Languages.Where(l => l != cur && (l == "en") != (cur == "en")).ToList(); // only Latin <-> Cyrillic
         var cands = targets.Select(l => (KeyMap.Text(keys, l, caps), l)).ToList();
-        var result = cands.Count == 0 ? null : fixer.FixLive(typed, cur, cands, _prevLang);
-        if (result == null || cfg.LiveIgnoreWords.Contains(typed.ToLowerInvariant()))
+        var result = cands.Count == 0 ? null : fixer.FixLive(typed, cur, cands, _prevLang, _recentCyr);
+        if (result == null || cfg.LiveIgnoreWords.Contains(typed.ToLowerInvariant()) || KeyMap.ScreenLength(hkl, keys) < 0)
         {
             _prevLang = fixer.IsWord(typed, cur) ? cur : null;
+            _history.Add(new PrevWord(keys, typed, cur, caps));
+            if (_history.Count > 6) _history.RemoveAt(0);
             return false;
         }
-        if (IsExcluded(cfg, hwnd)) return false;
+        if (IsExcluded(cfg, hwnd)) { _history.Clear(); return false; }
         // Only in a real text field (checked when focus moved or the word started) and never in password fields.
         if (field is { IsCompleted: false })
             try { field.Wait(200); } catch { /* counts as "no" */ } // short: the keyboard hook must answer fast
@@ -179,27 +208,48 @@ internal sealed class AutoSwitch : IDisposable
             try { field.Wait(250); } catch { }
             if (field is not { IsCompletedSuccessfully: true, Result: true }) _noField = (hwnd, Environment.TickCount64); // a game: don't ask again for a while
         }
+        if (field is not { IsCompletedSuccessfully: true, Result: true } && _stickyYes == hwnd && _passwordHwnd != hwnd)
+            field = Task.FromResult(true); // still in the text field we saw (a suggestion list took the focus report)
         if (field is not { IsCompletedSuccessfully: true, Result: true })
         {
             Log.Write(field is { IsCompleted: false } ? "auto switch: skipped a word, the text field check was too slow" : "auto switch: skipped a word, not a text field");
             _prevLang = null;
+            _history.Clear();
             return false;
         }
 
         var (converted, lang) = result.Value;
         _prevLang = lang;
+        if (lang != "en") _recentCyr = lang;
+
+        // Words just before it that were left as typed ("z", "ye", "[p" before "делать"): now the language is clear.
+        var before = new List<(string typed, string conv, int len)>();
+        for (int i = _history.Count - 1; i >= 0 && before.Count < 4; i--)
+        {
+            var w = _history[i];
+            if (w.Lang != cur || KeyMap.ScreenLength(hkl, w.Keys) < 0 || cfg.LiveIgnoreWords.Contains(w.Typed.ToLowerInvariant())) break;
+            var conv = KeyMap.Text(w.Keys, lang, w.Caps);
+            if (!fixer.FixBefore(w.Typed, cur, conv, lang)) break;
+            before.Insert(0, (w.Typed, conv, KeyMap.ScreenLength(hkl, w.Keys)));
+        }
+        if (Environment.GetEnvironmentVariable("RETYPO_LIVE_DEBUG") == "1")
+            Log.Write($"auto switch: {typed} -> {converted} ({cur}->{lang}), history [{string.Join(" ", _history.Select(h => h.Typed + "/" + h.Lang))}], before {before.Count}");
+        _history.Clear();
+        string original = string.Concat(before.Select(b => b.typed + " ")) + typed;
+        string replaced = string.Concat(before.Select(b => b.conv + " ")) + converted;
+        int erase = before.Sum(b => b.len + 1) + KeyMap.ScreenLength(hkl, keys); // dead keys can make the screen text shorter
         _busy = true;
         _ui.Post(_ =>
         {
             try
             {
-                Native.SendChord(keys.Length, Native.VK_BACK);
-                Native.SendText(converted + " ");
+                Native.SendChord(erase, Native.VK_BACK);
+                Native.SendText(replaced + " ");
                 var target = KeyMap.FindLayout(lang);
                 if (target != IntPtr.Zero) PostMessage(hwnd, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, target);
-                _last = new LastSwitch(typed, converted, hwnd, hkl, DateTime.Now);
+                _last = new LastSwitch(original, replaced, hwnd, hkl, DateTime.Now);
                 _keysSinceSwitch = 0;
-                _record(Native.ForegroundProcessName(), converted);
+                _record(Native.ForegroundProcessName(), replaced);
             }
             catch (Exception e) { Log.Write("auto switch: " + e.Message); }
             finally { _busy = false; }
@@ -228,7 +278,7 @@ internal sealed class AutoSwitch : IDisposable
             Native.SendText(last.Original + " ");
             PostMessage(last.Hwnd, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, last.OriginalLayout);
             var cfg = _config();
-            var word = last.Original.ToLowerInvariant();
+            var word = last.Original.Split(' ').Last().ToLowerInvariant(); // the word that decided
             if (!cfg.LiveIgnoreWords.Contains(word))
             {
                 cfg.LiveIgnoreWords.Add(word); // don't switch this word again
@@ -282,18 +332,30 @@ internal sealed class AutoSwitch : IDisposable
     }
 
     /// <summary>Focused control is an editable text field and not a password box. Games and other windows: no.</summary>
-    private static Task<bool> TextFieldFocusedAsync(IntPtr hwnd)
+    // Search boxes with suggestions (Discord, Spotify…) report the highlighted suggestion as focused while you type.
+    // So a window where a text field was seen stays "typing in a text field" until a click, Tab, Esc, a shortcut
+    // or another window, unless a password field shows up.
+    private volatile IntPtr _stickyYes, _passwordHwnd;
+
+    private void Remember(IntPtr hwnd, bool ok, bool password)
+    {
+        if (password) { _passwordHwnd = hwnd; _stickyYes = IntPtr.Zero; }
+        else if (ok) { _stickyYes = hwnd; if (_passwordHwnd == hwnd) _passwordHwnd = IntPtr.Zero; }
+    }
+
+    private Task<bool> TextFieldFocusedAsync(IntPtr hwnd)
     {
         // Classic Windows text boxes (Notepad, dialogs): UI Automation in .NET shows them only as a "pane", so look at the window itself.
-        var native = NativeTextBox(hwnd);
-        if (native != null) return Task.FromResult(native.Value);
+        var native = NativeTextBox(hwnd, out bool nativePassword);
+        if (native != null) { Remember(hwnd, native.Value, nativePassword); return Task.FromResult(native.Value); }
         return Task.Run(() =>
         {
-            bool ok = false;
+            bool ok = false, password = false;
             try
             {
                 var el = System.Windows.Automation.AutomationElement.FocusedElement;
-                if (el != null && !el.Current.IsPassword)
+                password = el != null && el.Current.IsPassword;
+                if (el != null && !password)
                 {
                     var type = el.Current.ControlType;
                     ok = type == System.Windows.Automation.ControlType.Edit || type == System.Windows.Automation.ControlType.Document ||
@@ -304,13 +366,15 @@ internal sealed class AutoSwitch : IDisposable
                 }
             }
             catch { ok = false; }
+            Remember(hwnd, ok, password);
             return ok;
         });
     }
 
     /// <summary>True/false for a focused classic Edit / RichEdit / Scintilla box, null for anything else.</summary>
-    private static bool? NativeTextBox(IntPtr foreground)
+    private static bool? NativeTextBox(IntPtr foreground, out bool password)
     {
+        password = false;
         var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
         if (!GetGUIThreadInfo(GetWindowThreadProcessId(foreground, out _), ref info) || info.hwndFocus == IntPtr.Zero) return null;
         var sb = new System.Text.StringBuilder(64);
@@ -321,7 +385,7 @@ internal sealed class AutoSwitch : IDisposable
             !cls.Equals("Scintilla", StringComparison.Ordinal)) return null;
         long style = GetWindowLongPtr(info.hwndFocus, -16).ToInt64();
         if ((style & 0x0800) != 0) return false;            // ES_READONLY
-        if (edit && (style & 0x0020) != 0) return false;    // ES_PASSWORD
+        if (edit && (style & 0x0020) != 0) { password = true; return false; } // ES_PASSWORD
         return true;
     }
 
@@ -377,6 +441,37 @@ internal static class KeyMap
     private const string EnDigitsUp = "!@#$%^&*()_+", CyrDigitsUp = "!\"№;%:?*()_+";
 
     public static bool IsTyping(ushort vk) => Array.IndexOf(Vks, vk) >= 0 || Array.IndexOf(DigitVks, vk) >= 0;
+
+    [DllImport("user32.dll")] private static extern uint MapVirtualKeyEx(uint code, uint type, IntPtr hkl);
+
+    /// <summary>
+    /// How many characters these keys put on screen. Layouts like US-International have dead keys (' " ` ~ ^):
+    /// ' then e is one "é", ' then n is "'n". -1 when the word ends on a dead key (the space would be eaten).
+    /// </summary>
+    public static int ScreenLength(IntPtr hkl, (ushort vk, bool shift)[] keys)
+    {
+        int n = 0;
+        for (int i = 0; i < keys.Length; i++)
+        {
+            uint ch = MapVirtualKeyEx(keys[i].vk, 2, hkl);
+            if ((ch & 0x80000000) == 0) { n++; continue; }
+            if (i == keys.Length - 1) return -1;
+            var next = Text(new[] { keys[i + 1] }, "en", false).ToLowerInvariant();
+            string combines = (keys[i].vk, keys[i].shift) switch
+            {
+                (0xDE, false) => "aeiouyc", // ' → á é í ó ú ý ç
+                (0xDE, true) => "aeiouy",   // " → ä ë ï ö ü ÿ
+                (0xC0, false) => "aeiou",   // ` → à è ì ò ù
+                (0xC0, true) => "aon",      // ~ → ã õ ñ
+                (0x36, true) => "aeiou",    // ^ → â ê î ô û
+                _ => "",
+            };
+            bool same = keys[i + 1].vk == keys[i].vk && keys[i + 1].shift == keys[i].shift; // '' → '
+            n += next.Length == 1 && combines.Contains(next[0]) || same ? 1 : 2;
+            i++; // the next key is used up
+        }
+        return n;
+    }
 
     public static string Text((ushort vk, bool shift)[] keys, string lang, bool caps)
     {

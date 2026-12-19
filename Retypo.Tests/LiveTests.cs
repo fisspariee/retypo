@@ -37,6 +37,7 @@ internal static class LiveTests
             ("ckjdj", "en", null, "слово"), ("vfvf", "en", null, "мама"), ("ntcn", "en", null, "тест"),
             ("cgfcb,j", "en", null, "спасибо"), ("rjulf", "en", null, "когда"), ("ds", "en", "ru", null),
             ("ckfdf", "en", null, "слава"), ("ghtdtn", "en", null, null), ("is", "en", "ru", null), ("at", "en", "ru", null), ("if", "en", "ru", null), ("he", "en", "ru", null), ("Ok", "en", "ru", null),
+            ("z", "en", "ru", "я"), ("b", "en", "ru", "и"), ("i", "ru", "en", "i"), ("x", "en", "ru", null),
         };
         int bad = 0;
         foreach (var (keys, layout, prev, expect) in cases)
@@ -50,7 +51,24 @@ internal static class LiveTests
             if (!ok) bad++;
             Console.WriteLine($"[{(ok ? "OK" : "FAIL")}] {typed} ({layout}, prev {prev ?? "-"}) -> {got ?? "keep"}{(ok ? "" : $", expected {expect ?? "keep"}")}");
         }
-        Console.WriteLine($"live: {cases.Length - bad} passed, {bad} failed");
+        // Words before a switched word: (keys, layout, target language, expected)
+        var before = new (string keys, string layout, string to, bool expect)[]
+        {
+            ("ye", "en", "ru", true), ("z", "en", "ru", true), ("[p", "en", "ru", true), ("xt", "en", "ru", true),
+            ("oj", "en", "uk", true), ("nb", "en", "uk", true), ("ghtdtn", "en", "ru", true), ("e", "en", "ru", true),
+            ("ok", "en", "ru", false), ("i", "en", "ru", false), ("hello", "en", "ru", false), ("a", "en", "ru", false),
+            ("I", "en", "ru", false), ("send", "en", "ru", false),
+        };
+        foreach (var (keys, layout, to, expect) in before)
+        {
+            var k = KeysOf(keys);
+            var typed = KeyMap.Text(k, layout, false);
+            var conv = KeyMap.Text(k, to, false);
+            bool got = fixer.FixBefore(typed, layout, conv, to);
+            if (got != expect) bad++;
+            Console.WriteLine($"[{(got == expect ? "OK" : "FAIL")}] before: {typed} -> {conv}: {(got ? "switch" : "keep")}");
+        }
+        Console.WriteLine($"live: {cases.Length + before.Length - bad} passed, {bad} failed");
         return bad;
     }
 }

@@ -152,8 +152,14 @@ A low-level keyboard hook watches the letters of the current word, as keys (not 
 (checked through UI Automation; never in password fields, read-only fields or excluded apps).
 When you press space, the word is checked against the en/ru/uk word lists: if it isn't a real word in the
 current layout but is one in another enabled layout, it is erased and retyped, and that layout is switched on.
-Short words (2 letters) are switched only when the previous word was in that language. Words with digits,
+Short words (1–2 letters) are switched only when the previous word was in that language; at the start of a
+sentence they wait, and when the next longer word shows the language ("ye z [p xt ltkfnm" → "ну я хз че делать"),
+up to four words before it are fixed together. Words that are Russian and Ukrainian at once ("там") follow the
+Cyrillic language you used last. Words with digits,
 words after a mouse click or an arrow key, and anything typed with Ctrl/Alt are left alone.
+Search boxes that report the highlighted suggestion as focused (Discord, Spotify) keep working until you click,
+press Tab/Esc or switch windows. Tested by pressing real keys (`tools/typing-suite.ps1`, `tools/negative-tests.ps1`)
+in Notepad, Chrome, Edge, Spotify, Discord and Figma, plus a password field and a game-like window where nothing may change.
 The typed words are kept only in memory, for the current word, and never saved or sent anywhere.
 
 ## Safety
