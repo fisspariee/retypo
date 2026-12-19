@@ -25,7 +25,8 @@ internal sealed class AutoSwitch : IDisposable
     private readonly Action<string, string> _record; // (app, word) for stats; the word itself isn't stored
     private SynchronizationContext _ui = null!; // the hook thread's own message loop
     private readonly HookProc _keyProc, _mouseProc; // keep the delegates alive while the hooks exist
-    private IntPtr _keyHook, _mouseHook;
+    private IntPtr _keyHook, _mouseHook, _focusHook, _foreHook;
+    private readonly WinEventProc _focusProc; // kept alive like the hook delegates
 
     private readonly List<(ushort vk, bool shift)> _keys = new();
     private bool _dirty;            // the word was edited in a way we can't follow (backspace into the previous word, digits…)
@@ -44,6 +45,7 @@ internal sealed class AutoSwitch : IDisposable
         _record = record;
         _keyProc = KeyboardHook;
         _mouseProc = MouseHook;
+        _focusProc = OnFocusEvent;
         // Own thread and message loop: if the settings window is busy drawing, typing in other apps must not lag.
         using var ready = new ManualResetEventSlim();
         var thread = new Thread(() =>
@@ -55,8 +57,15 @@ internal sealed class AutoSwitch : IDisposable
             _keyHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyProc, module, 0);
             _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, module, 0);
             if (_keyHook == IntPtr.Zero) Log.Write("auto switch: keyboard hook failed " + Marshal.GetLastWin32Error());
+            // Check the focused control as soon as focus moves, not when the first word is done:
+            // the first UI Automation call into a browser can take a second or more.
+            _focusHook = SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, IntPtr.Zero, _focusProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+            _foreHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _focusProc, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
             ready.Set();
+            KickFocusCheck(); // also warms up UI Automation
             System.Windows.Forms.Application.Run();
+            if (_focusHook != IntPtr.Zero) UnhookWinEvent(_focusHook);
+            if (_foreHook != IntPtr.Zero) UnhookWinEvent(_foreHook);
             if (_keyHook != IntPtr.Zero) UnhookWindowsHookEx(_keyHook);
             if (_mouseHook != IntPtr.Zero) UnhookWindowsHookEx(_mouseHook);
             _keyHook = _mouseHook = IntPtr.Zero;
@@ -127,7 +136,7 @@ internal sealed class AutoSwitch : IDisposable
         if (vk == 0x0D) { Reset(keepLang: true); return false; } // Enter: new line, same language
         if (!KeyMap.IsTyping(vk)) { Reset(); return false; }        // arrows, Home, Tab, F-keys…
 
-        if (_keys.Count == 0 && !_dirty) _fieldOk = TextFieldFocusedAsync(hwnd);
+        if (_keys.Count == 0 && !_dirty) _fieldOk = FieldCheckFor(hwnd);
         if (_keys.Count >= 40) _dirty = true; // not a word
         _keys.Add((vk, Down(0x10)));
         return false;
@@ -155,9 +164,23 @@ internal sealed class AutoSwitch : IDisposable
             _prevLang = fixer.IsWord(typed, cur) ? cur : null;
             return false;
         }
-        // Only in a real text field (checked when the word started) and never in password fields.
-        if (field is not { IsCompletedSuccessfully: true, Result: true }) { _prevLang = null; return false; }
         if (IsExcluded(cfg, hwnd)) return false;
+        // Only in a real text field (checked when focus moved or the word started) and never in password fields.
+        if (field is { IsCompleted: false })
+            try { field.Wait(200); } catch { /* counts as "no" */ } // short: the keyboard hook must answer fast
+        if (field is { IsCompletedSuccessfully: true, Result: false } && !(hwnd == _noField.hwnd && Environment.TickCount64 - _noField.ticks < 30000))
+        {
+            // Ask once more: the first question turns a browser's accessibility on, and only then it shows its text fields.
+            field = TextFieldFocusedAsync(hwnd);
+            try { field.Wait(250); } catch { }
+            if (field is not { IsCompletedSuccessfully: true, Result: true }) _noField = (hwnd, Environment.TickCount64); // a game: don't ask again for a while
+        }
+        if (field is not { IsCompletedSuccessfully: true, Result: true })
+        {
+            Log.Write(field is { IsCompleted: false } ? "auto switch: skipped a word, the text field check was too slow" : "auto switch: skipped a word, not a text field");
+            _prevLang = null;
+            return false;
+        }
 
         var (converted, lang) = result.Value;
         _prevLang = lang;
@@ -223,13 +246,40 @@ internal sealed class AutoSwitch : IDisposable
             string.Equals(a.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? a : a + ".exe", app, StringComparison.OrdinalIgnoreCase));
     }
 
-    private (IntPtr hwnd, long ticks, bool ok) _fieldCache;
+    private (IntPtr hwnd, long ticks) _noField;
+    private Task<bool>? _focusCheck;  // result for the control that has focus now
+    private IntPtr _focusCheckHwnd;
+    private int _focusSerial, _focusCheckSerial;
+
+    private void OnFocusEvent(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time)
+    {
+        _focusSerial++;
+        KickFocusCheck();
+    }
+
+    /// <summary>Checks the focused control in the background; one check at a time, the latest focus wins.</summary>
+    private void KickFocusCheck()
+    {
+        if (_focusCheck is { IsCompleted: false }) return; // it re-checks when done if focus moved meanwhile
+        int serial = _focusSerial;
+        var hwnd = GetForegroundWindow();
+        _focusCheckSerial = serial;
+        _focusCheckHwnd = hwnd;
+        _focusCheck = TextFieldFocusedAsync(hwnd);
+        _focusCheck.ContinueWith(_ => _ui.Post(__ => { if (_focusSerial != serial) KickFocusCheck(); }, null), TaskScheduler.Default);
+    }
+
+    private Task<bool> FieldCheckFor(IntPtr hwnd)
+    {
+        // A "no" is checked again: a browser answers its first UI Automation call before its page is ready to be read.
+        if (_focusCheck != null && _focusCheckSerial == _focusSerial && _focusCheckHwnd == hwnd &&
+            _focusCheck is not { IsCompletedSuccessfully: true, Result: false }) return _focusCheck;
+        return TextFieldFocusedAsync(hwnd);
+    }
 
     /// <summary>Focused control is an editable text field and not a password box. Games and other windows: no.</summary>
-    private Task<bool> TextFieldFocusedAsync(IntPtr hwnd)
+    private static Task<bool> TextFieldFocusedAsync(IntPtr hwnd)
     {
-        var c = _fieldCache;
-        if (c.hwnd == hwnd && Environment.TickCount64 - c.ticks < 1500) return Task.FromResult(c.ok);
         return Task.Run(() =>
         {
             bool ok = false;
@@ -247,13 +297,16 @@ internal sealed class AutoSwitch : IDisposable
                 }
             }
             catch { ok = false; }
-            _fieldCache = (hwnd, Environment.TickCount64, ok);
             return ok;
         });
     }
 
     // ------------------------------------------------------------ Win32
     private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+    private delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003, EVENT_OBJECT_FOCUS = 0x8005, WINEVENT_OUTOFCONTEXT = 0, WINEVENT_SKIPOWNPROCESS = 2;
+    [DllImport("user32.dll")] private static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint thread, uint flags);
+    [DllImport("user32.dll")] private static extern bool UnhookWinEvent(IntPtr hook);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct KBDLLHOOKSTRUCT { public uint vkCode, scanCode, flags, time; public IntPtr dwExtraInfo; }
