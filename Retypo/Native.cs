@@ -106,6 +106,17 @@ internal static class Native
 
     /// <summary>Marks keys Retypo itself sends, so its own typing hook can tell them apart.</summary>
     public static readonly IntPtr OwnInput = (IntPtr)0x52545950;
+    /// <summary>An unassigned key sent after Retypo's own typing; its typing hook swallows it and so knows that all of it went through.</summary>
+    public static readonly IntPtr OwnMarker = (IntPtr)0x52545951;
+    private const ushort VK_MARKER = 0xE8;
+
+    public static void SendMarker()
+    {
+        var inputs = new INPUT[2];
+        for (int i = 0; i < 2; i++)
+            inputs[i] = new INPUT { type = INPUT_KEYBOARD, U = new InputUnion { ki = new KEYBDINPUT { wVk = VK_MARKER, dwFlags = i == 1 ? KEYEVENTF_KEYUP : 0, dwExtraInfo = OwnMarker } } };
+        SendInput(2, inputs, Marshal.SizeOf<INPUT>());
+    }
 
     public const ushort VK_BACK = 0x08, VK_A = 0x41, VK_RIGHT = 0x27;
 

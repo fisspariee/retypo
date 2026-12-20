@@ -77,7 +77,7 @@ public sealed class AppConfig
         "mintty.exe", "putty.exe", "keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe",
         "csgo.exe", "cs2.exe", "dota2.exe", "valorant.exe", "valorant-win64-shipping.exe",
         "leagueclient.exe", "league of legends.exe", "fortniteclient-win64-shipping.exe",
-        "gta5.exe", "minecraft.exe", "javaw.exe", "robloxplayerbeta.exe",
+        "gta5.exe", "robloxplayerbeta.exe", // Minecraft Java: the typing fix follows its chat (T or / opens it)
     };
 
     public List<ProviderConfig> Providers { get; set; } = DefaultProviders();

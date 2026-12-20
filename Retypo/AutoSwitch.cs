@@ -103,17 +103,27 @@ internal sealed class AutoSwitch : IDisposable
 
     private IntPtr KeyboardHook(int code, IntPtr wParam, IntPtr lParam)
     {
-        if (code >= 0 && (int)wParam is WM_KEYDOWN or WM_SYSKEYDOWN)
+        if (code >= 0)
         {
             var k = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
-            try
+            bool down = (int)wParam is WM_KEYDOWN or WM_SYSKEYDOWN;
+            bool injected = (k.flags & LLKHF_INJECTED) != 0;
+            if (injected && k.dwExtraInfo == Native.OwnMarker)
             {
-                // Keys sent by programs are ignored (RETYPO_LIVE_INJECTED=1 lets test keys through, never Retypo's own).
-                bool injected = (k.flags & LLKHF_INJECTED) != 0;
-                if ((!injected || (AcceptInjected && k.dwExtraInfo != Native.OwnInput)) && OnKey((ushort)k.vkCode))
-                    return (IntPtr)1; // swallow the space: it is typed again after the fixed word
+                if (down) _ui.Post(_ => Replay(final: false), null); // everything typed before it has passed this hook
+                return (IntPtr)1;
             }
-            catch (Exception e) { Log.Write("auto switch: " + e.Message); Reset(); }
+            if (down)
+                try
+                {
+                    // Keys sent by programs are ignored (RETYPO_LIVE_INJECTED=1 lets test keys through, never Retypo's own).
+                    if (!injected || (AcceptInjected && k.dwExtraInfo != Native.OwnInput))
+                    {
+                        if (_queue != null && Hold((ushort)k.vkCode)) return (IntPtr)1; // typed while a word is being fixed: comes after it
+                        if (OnKey((ushort)k.vkCode)) return (IntPtr)1; // swallow the space: it is typed again after the fixed word
+                    }
+                }
+                catch (Exception e) { Log.Write("auto switch: " + e.Message); Reset(); }
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
     }
@@ -145,7 +155,7 @@ internal sealed class AutoSwitch : IDisposable
         var hwnd = GetForegroundWindow();
         if (hwnd != _hwnd)
         {
-            Reset(); _hwnd = hwnd; _last = null; _stickyYes = IntPtr.Zero;
+            Reset(); _hwnd = hwnd; _last = null; _stickyYes = IntPtr.Zero; _chatOpen = false;
             var app = Native.ForegroundProcessName();
             if (app.Length > 0 && !app.Equals("retypo.exe", StringComparison.OrdinalIgnoreCase)) LastApp = app;
         }
@@ -160,6 +170,18 @@ internal sealed class AutoSwitch : IDisposable
         }
         _keysSinceSwitch++;
 
+        bool game = IsGameWithChat(hwnd);
+        if (game)
+        {
+            // Minecraft has no text fields Windows can see: follow its chat instead. T or / opens it, Enter or Esc closes it.
+            if (!_chatOpen)
+            {
+                if (vk is 0x54 or 0xBF) _chatOpen = true;
+                Reset(); return false; // walking, jumping…
+            }
+            if (vk is 0x0D or 0x1B) { _chatOpen = false; Reset(keepLang: true); return false; }
+        }
+
         if (vk == 0x20) return OnSpace(cfg, hwnd);
         if (vk == 0x08) // Backspace
         {
@@ -171,7 +193,7 @@ internal sealed class AutoSwitch : IDisposable
         if (vk is 0x09 or 0x1B) _stickyYes = IntPtr.Zero;           // Tab, Esc: focus may move
         if (!KeyMap.IsTyping(vk)) { Reset(); return false; }        // arrows, Home, Tab, F-keys…
 
-        if (_keys.Count == 0 && !_dirty) _fieldOk = FieldCheckFor(hwnd);
+        if (_keys.Count == 0 && !_dirty) _fieldOk = game ? Task.FromResult(true) : FieldCheckFor(hwnd);
         if (_keys.Count >= 40) _dirty = true; // not a word
         _keys.Add((vk, Down(0x10)));
         return false;
@@ -204,27 +226,62 @@ internal sealed class AutoSwitch : IDisposable
             return false;
         }
         if (IsExcluded(cfg, hwnd)) { _history.Clear(); return false; }
-        // Only in a real text field (checked when focus moved or the word started) and never in password fields.
-        if (field is { IsCompleted: false })
-            try { field.Wait(200); } catch { /* counts as "no" */ } // short: the keyboard hook must answer fast
-        if (field is { IsCompletedSuccessfully: true, Result: false } && !(hwnd == _noField.hwnd && Environment.TickCount64 - _noField.ticks < 30000))
+        bool fieldKnownYes = field is { IsCompletedSuccessfully: true, Result: true };
+        if (!fieldKnownYes && hwnd == _noField.hwnd && Environment.TickCount64 - _noField.ticks < 30000 && !(_stickyYes == hwnd && _passwordHwnd != hwnd))
         {
-            // Ask once more: the first question turns a browser's accessibility on, and only then it shows its text fields.
-            field = TextFieldFocusedAsync(hwnd);
-            try { field.Wait(250); } catch { }
-            if (field is not { IsCompletedSuccessfully: true, Result: true }) _noField = (hwnd, Environment.TickCount64); // a game: don't ask again for a while
-        }
-        if (field is not { IsCompletedSuccessfully: true, Result: true } && _stickyYes == hwnd && _passwordHwnd != hwnd)
-            field = Task.FromResult(true); // still in the text field we saw (a suggestion list took the focus report)
-        if (field is not { IsCompletedSuccessfully: true, Result: true })
-        {
-            Log.Write(field is { IsCompleted: false } ? "auto switch: skipped a word, the text field check was too slow" : "auto switch: skipped a word, not a text field");
-            _prevLang = null;
-            _history.Clear();
-            return false;
+            _prevLang = null; _history.Clear(); return false; // a window without text fields, asked a moment ago
         }
 
-        var (converted, lang) = result.Value;
+        // From here the space is held back and so is anything typed next, until the word is fixed (or not):
+        // the hook never waits, and keys typed meanwhile can't land in the middle of the fix.
+        _queue = new(); _queueStart = Environment.TickCount64; _queueLang = cur; _queueHwnd = hwnd;
+        _busy = true;
+        _ui.Post(_ => _ = FinishAsync(field, hwnd, hkl, cur, keys, typed, result.Value, cfg, fixer), null);
+        return true;
+    }
+
+    private async Task FinishAsync(Task<bool>? field, IntPtr hwnd, IntPtr hkl, string cur, (ushort vk, bool shift)[] keys, string typed,
+        (string text, string lang) result, AppConfig cfg, LayoutFixer fixer)
+    {
+        try
+        {
+            if (await FieldOkAsync(field, hwnd)) Switch(hwnd, hkl, cur, keys, typed, result, cfg, fixer);
+            else
+            {
+                Log.Write("auto switch: skipped a word, not a text field");
+                _prevLang = null;
+                _history.Clear();
+                Native.SendText(" ");
+            }
+        }
+        catch (Exception e) { Log.Write("auto switch: " + e.Message); }
+        finally
+        {
+            _busy = false;
+            Native.SendMarker(); // keys held meanwhile follow once it is through
+        }
+    }
+
+    /// <summary>Only in a real text field (checked when focus moved or the word started), never in a password field.</summary>
+    private async Task<bool> FieldOkAsync(Task<bool>? field, IntPtr hwnd)
+    {
+        static bool Yes(Task<bool>? t) => t is { IsCompletedSuccessfully: true, Result: true };
+        field ??= FieldCheckFor(hwnd);
+        if (!field.IsCompleted) await Task.WhenAny(field, Task.Delay(400));
+        if (!Yes(field) && !(_stickyYes == hwnd && _passwordHwnd != hwnd))
+        {
+            // Ask once more: the first question turns a browser's accessibility on, and only then it shows its text fields.
+            if (field.IsCompleted) field = TextFieldFocusedAsync(hwnd);
+            if (!field.IsCompleted) await Task.WhenAny(field, Task.Delay(400));
+            if (!Yes(field) && !(_stickyYes == hwnd && _passwordHwnd != hwnd)) { _noField = (hwnd, Environment.TickCount64); return false; }
+        }
+        return true; // a "yes" now, or still in the text field we saw (a suggestion list took the focus report)
+    }
+
+    private void Switch(IntPtr hwnd, IntPtr hkl, string cur, (ushort vk, bool shift)[] keys, string typed, (string text, string lang) result,
+        AppConfig cfg, LayoutFixer fixer)
+    {
+        var (converted, lang) = result;
         _prevLang = lang;
         if (lang != "en") _recentCyr = lang;
 
@@ -244,23 +301,82 @@ internal sealed class AutoSwitch : IDisposable
         string original = string.Concat(before.Select(b => b.typed + " ")) + typed;
         string replaced = string.Concat(before.Select(b => b.conv + " ")) + converted;
         int erase = before.Sum(b => b.len + 1) + KeyMap.ScreenLength(hkl, keys); // dead keys can make the screen text shorter
-        _busy = true;
-        _ui.Post(_ =>
-        {
-            try
-            {
-                Native.SendChord(erase, Native.VK_BACK);
-                Native.SendText(replaced + " ");
-                var target = KeyMap.FindLayout(lang);
-                if (target != IntPtr.Zero) PostMessage(hwnd, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, target);
-                _last = new LastSwitch(original, replaced, hwnd, hkl, DateTime.Now);
-                _keysSinceSwitch = 0;
-                _record(Native.ForegroundProcessName(), replaced);
-            }
-            catch (Exception e) { Log.Write("auto switch: " + e.Message); }
-            finally { _busy = false; }
-        }, null);
+        Native.SendChord(erase, Native.VK_BACK);
+        Native.SendText(replaced + " ");
+        var target = KeyMap.FindLayout(lang);
+        if (target != IntPtr.Zero) PostMessage(hwnd, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, target);
+        _queueLang = lang; // keys typed meanwhile are typed in the new language
+        _last = new LastSwitch(original, replaced, hwnd, hkl, DateTime.Now);
+        _keysSinceSwitch = 0;
+        _record(Native.ForegroundProcessName(), replaced);
+    }
+
+    // ------------------------------------------------------------ keys typed while a word is being fixed
+    private List<(ushort vk, bool shift, bool ctrl, bool alt)>? _queue;
+    private long _queueStart;
+    private string _queueLang = "en";
+    private IntPtr _queueHwnd;
+
+    private bool Hold(ushort vk)
+    {
+        if (vk is 0x10 or 0xA0 or 0xA1 or 0x11 or 0xA2 or 0xA3 or 0x12 or 0xA4 or 0xA5 or 0x14 or 0x5B or 0x5C) return false; // modifiers pass
+        _queue!.Add((vk, Down(0x10), Down(0x11), Down(0x12)));
+        if (Environment.TickCount64 - _queueStart > 2000) _ui.Post(_ => Replay(final: true), null); // never hold keys for long
         return true;
+    }
+
+    /// <summary>Types the held keys after the fix, in its language, and follows them like typed keys.</summary>
+    private void Replay(bool final)
+    {
+        var items = _queue;
+        if (items == null) return;
+        if (items.Count == 0) { _queue = null; return; }
+        _queue = final ? null : new();
+        bool caps = (GetKeyState(0x14) & 1) != 0;
+        foreach (var (vk, shift, ctrl, alt) in items)
+        {
+            if (ctrl || alt)
+            {
+                var chord = new List<ushort>();
+                if (ctrl) chord.Add(0x11);
+                if (alt) chord.Add(0x12);
+                if (shift) chord.Add(0x10);
+                chord.Add(vk);
+                Native.SendChord(chord.ToArray());
+                Reset();
+            }
+            else if (vk == 0x20) { Native.SendText(" "); Reset(keepLang: true); }
+            else if (vk == 0x08) { Native.SendChord(Native.VK_BACK); if (_keys.Count > 0) _keys.RemoveAt(_keys.Count - 1); else { _dirty = true; _history.Clear(); } }
+            else if (KeyMap.IsTyping(vk))
+            {
+                Native.SendText(KeyMap.Text(new[] { (vk, shift) }, _queueLang, caps));
+                if (_keys.Count == 0 && !_dirty) _fieldOk = IsGameWithChat(_queueHwnd) ? Task.FromResult(true) : FieldCheckFor(_queueHwnd);
+                _keys.Add((vk, shift));
+            }
+            else
+            {
+                Native.SendChord(shift ? new ushort[] { 0x10, vk } : new[] { vk });
+                if (vk is 0x0D or 0x1B && IsGameWithChat(_queueHwnd)) _chatOpen = false;
+                Reset(keepLang: vk == 0x0D);
+            }
+        }
+        if (!final) Native.SendMarker(); // keys that came in meanwhile follow these
+    }
+
+    // ------------------------------------------------------------ Minecraft
+    private bool _chatOpen;
+    private IntPtr _gameHwnd; private bool _gameIs;
+
+    /// <summary>Minecraft Java Edition (a GLFW window of java/javaw): no text fields to see, but a chat to follow.</summary>
+    private bool IsGameWithChat(IntPtr hwnd)
+    {
+        if (hwnd == _gameHwnd) return _gameIs;
+        _gameHwnd = hwnd;
+        var sb = new System.Text.StringBuilder(64);
+        GetClassName(hwnd, sb, sb.Capacity);
+        var app = Native.ForegroundProcessName();
+        _gameIs = sb.ToString().StartsWith("GLFW", StringComparison.Ordinal) && app is "javaw.exe" or "java.exe";
+        return _gameIs;
     }
 
     /// <summary>The undo hotkey right after an automatic switch: put the word back as typed.</summary>

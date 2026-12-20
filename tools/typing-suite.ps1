@@ -40,7 +40,8 @@ $savedClip = try { [System.Windows.Forms.Clipboard]::GetText() } catch { "" }
 function Find-Window([int]$procId, [string]$titleLike, [int]$timeoutSec = 15) {
     $deadline = (Get-Date).AddSeconds($timeoutSec)
     while ((Get-Date) -lt $deadline) {
-        $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and (($procId -and $_.Id -eq $procId) -or ($titleLike -and $_.MainWindowTitle -like $titleLike)) } | Select-Object -First 1
+        if ($titleLike) { $w = [TT]::FindByTitle($titleLike.TrimEnd('*')); if ($w -ne [IntPtr]::Zero) { return $w } }
+        $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($procId -and $_.Id -eq $procId) } | Select-Object -First 1
         if ($p) { return $p.MainWindowHandle }
         Start-Sleep -Milliseconds 300
     }
@@ -75,6 +76,8 @@ function Run-Cases([string]$app, [IntPtr]$h, [object[]]$list, [scriptblock]$prep
 $tmp = Join-Path $env:TEMP "retypo-suite"; New-Item -ItemType Directory -Force $tmp | Out-Null
 $page = Join-Path $tmp "test.html"
 [IO.File]::WriteAllText($page, '<!doctype html><meta charset="utf-8"><title>Retypo test page</title><body style="background:#222;color:#eee;font:16px sans-serif"><p>Retypo typing test. Nothing here is sent anywhere.</p><textarea id="t" autofocus style="width:90%;height:300px;font-size:16px"></textarea>', (New-Object Text.UTF8Encoding $false))
+$pageCe = Join-Path $tmp "test-ce.html"   # a rich text box like the Claude app, Telegram Web, Discord
+[IO.File]::WriteAllText($pageCe, '<!doctype html><meta charset="utf-8"><title>Retypo test page CE</title><body style="background:#222;color:#eee;font:16px sans-serif"><p>Retypo typing test. Nothing here is sent anywhere.</p><div id="t" contenteditable="true" style="width:90%;min-height:300px;border:1px solid #666;padding:8px"></div><script>document.getElementById("t").focus()</script>', (New-Object Text.UTF8Encoding $false))
 
 foreach ($app in $Apps) {
     switch ($app) {
@@ -85,10 +88,12 @@ foreach ($app in $Apps) {
             Run-Cases $app $h $cases $null
             Stop-Process -Id $p.Id
         }
-        { $_ -in "chrome", "edge" } {
-            $exe = if ($app -eq "chrome") { "chrome.exe" } else { "msedge.exe" }
-            Start-Process $exe -ArgumentList "--new-window", ([Uri]$page).AbsoluteUri
-            $h = Find-Window 0 "Retypo test page*"
+        { $_ -in "chrome", "edge", "chrome-ce" } {
+            $exe = if ($app -eq "edge") { "msedge.exe" } else { "chrome.exe" }
+            $url = if ($app -eq "chrome-ce") { $pageCe } else { $page }
+            $title = if ($app -eq "chrome-ce") { "Retypo test page CE*" } else { "Retypo test page*" }
+            Start-Process $exe -ArgumentList "--new-window", ([Uri]$url).AbsoluteUri
+            $h = Find-Window 0 $title
             Run-Cases $app $h $cases { }
             [TT]::Focus($h) | Out-Null; [TT]::Press(0x11, 0x57) # Ctrl+W closes the test tab
         }

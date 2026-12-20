@@ -22,6 +22,26 @@ public static class TT
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr h, bool alt);
 
+    private delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+
+    /// <summary>A visible top-level window whose title starts with this text (any process, any of its windows).</summary>
+    public static IntPtr FindByTitle(string prefix)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) =>
+        {
+            if (!IsWindowVisible(h)) return true;
+            var sb = new System.Text.StringBuilder(256);
+            GetWindowText(h, sb, 256);
+            if (sb.ToString().StartsWith(prefix, StringComparison.Ordinal)) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     public static IntPtr Hkl(string lang)
     {
         int want = lang == "ru" ? 0x419 : lang == "uk" ? 0x422 : 0x409;

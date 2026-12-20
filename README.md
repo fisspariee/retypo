@@ -166,6 +166,10 @@ words after a mouse click or an arrow key, and anything typed with Ctrl/Alt are 
 Search boxes that report the highlighted suggestion as focused (Discord, Spotify) keep working until you click,
 press Tab/Esc or switch windows. Tested by pressing real keys (`tools/typing-suite.ps1`, `tools/negative-tests.ps1`)
 in Notepad, Chrome, Edge, Spotify, Discord and Figma, plus a password field and a game-like window where nothing may change.
+Keys typed while a word is being fixed are held for that moment and typed right after it, so fast typing never
+lands in the middle of a fix, and the keyboard hook never waits for the text-field check.
+Minecraft Java Edition has no text fields Windows can see: there Retypo follows the chat instead (T or / opens it,
+Enter or Esc closes it) and leaves walking and jumping alone.
 The typed words are kept only in memory, for the current word, and never saved or sent anywhere.
 
 ## Safety
