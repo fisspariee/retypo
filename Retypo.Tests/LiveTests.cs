@@ -28,6 +28,7 @@ internal static class LiveTests
         // (keys as on a US keyboard, layout that was on, previous word's language, expected result or null)
         var cases = new (string keys, string layout, string? prev, string? expect)[]
         {
+            ("dct", "en", null, "все"), ("dct", "en", "ru", "все"), ("nj", "en", null, null), ("dfc", "en", null, "вас"), ("jy", "en", null, null),
             ("ghbdtn", "en", null, "привет"), ("Ghbdtn", "en", null, "Привет"), ("rfr", "en", "ru", "как"),
             ("ltkf", "en", null, "дела"), ("lj,hsq", "en", null, "добрый"), ("ghbdtn?", "en", null, "привет,"),
             ("yf", "en", "ru", "на"), ("yf", "en", null, null), ("z", "en", null, null),

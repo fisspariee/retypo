@@ -31,7 +31,8 @@ internal sealed class AutoSwitch : IDisposable
 
     private readonly List<(ushort vk, bool shift)> _keys = new();
     private readonly List<PrevWord> _history = new(); // words of this line left as typed, each followed by one space
-    private bool _dirty;            // the word was edited in a way we can't follow (backspace into the previous word, digits…)
+    private bool _dirty;            // not a word we can follow (too long…)
+    private bool _edited;           // the word started right after Backspace went past the start of the word: what's before it is unknown
     private IntPtr _hwnd;
     private string? _prevLang;
     private string? _recentCyr;     // ru or uk, whichever was typed or switched to last      // language of the previous word, for 2-letter words like "yf" (на)
@@ -85,6 +86,7 @@ internal sealed class AutoSwitch : IDisposable
         _keys.Clear();
         if (!keepHistory) _history.Clear();
         _dirty = false;
+        _edited = false;
         _fieldOk = null;
         if (!keepLang) _prevLang = null;
     }
@@ -143,6 +145,8 @@ internal sealed class AutoSwitch : IDisposable
 
     private static readonly bool AcceptInjected = Environment.GetEnvironmentVariable("RETYPO_LIVE_INJECTED") == "1";
 
+    private static readonly bool Debug = Environment.GetEnvironmentVariable("RETYPO_LIVE_DEBUG") == "1";
+
     private static bool Down(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
     /// <summary>Returns true to swallow the key.</summary>
@@ -185,8 +189,7 @@ internal sealed class AutoSwitch : IDisposable
         if (vk == 0x20) return OnSpace(cfg, hwnd);
         if (vk == 0x08) // Backspace
         {
-            if (_keys.Count > 0) _keys.RemoveAt(_keys.Count - 1);
-            else { _dirty = true; _history.Clear(); } // now editing the previous word
+            BackspaceTracked();
             return false;
         }
         if (vk == 0x0D) { Reset(keepLang: true); return false; } // Enter: new line, same language
@@ -199,11 +202,28 @@ internal sealed class AutoSwitch : IDisposable
         return false;
     }
 
+    private void BackspaceTracked()
+    {
+        if (_keys.Count > 0) { _keys.RemoveAt(_keys.Count - 1); return; }
+        if (!_edited && _history.Count > 0)
+        {
+            // Back over the space into the word before it, which we know: follow that word again.
+            var last = _history[^1];
+            _history.RemoveAt(_history.Count - 1);
+            _keys.AddRange(last.Keys);
+            _fieldOk ??= Task.FromResult(true);
+            return;
+        }
+        _edited = true; // somewhere in text we didn't see typed: checked when the word is done
+        _history.Clear();
+    }
+
     private bool OnSpace(AppConfig cfg, IntPtr hwnd)
     {
         if (_keys.Count == 0 || _dirty) { Reset(keepLang: true); return false; }
         var keys = _keys.ToArray();
         var field = _fieldOk;
+        bool edited = _edited;
         Reset(keepLang: true, keepHistory: true);
 
         var hkl = GetKeyboardLayout(GetWindowThreadProcessId(hwnd, out _));
@@ -221,34 +241,36 @@ internal sealed class AutoSwitch : IDisposable
             cfg.LiveIgnoreWords.Contains(Core(result.Value.text).ToLowerInvariant()) || KeyMap.ScreenLength(hkl, keys) < 0)
         {
             _prevLang = fixer.IsWord(typed, cur) ? cur : null;
-            _history.Add(new PrevWord(keys, typed, cur, caps));
+            if (!edited) _history.Add(new PrevWord(keys, typed, cur, caps));
             if (_history.Count > 6) _history.RemoveAt(0);
             return false;
         }
         if (IsExcluded(cfg, hwnd)) { _history.Clear(); return false; }
-        bool fieldKnownYes = field is { IsCompletedSuccessfully: true, Result: true };
-        if (!fieldKnownYes && hwnd == _noField.hwnd && Environment.TickCount64 - _noField.ticks < 30000 && !(_stickyYes == hwnd && _passwordHwnd != hwnd))
+        if (field is { IsCompletedSuccessfully: true, Result: false } && hwnd == _noField.hwnd && Environment.TickCount64 - _noField.ticks < 30000 &&
+            !(_stickyYes == hwnd && _passwordHwnd != hwnd))
         {
-            _prevLang = null; _history.Clear(); return false; // a window without text fields, asked a moment ago
+            Log.Write("auto switch: skipped a word, not a text field (asked a moment ago)");
+            _prevLang = null; _history.Clear(); return false; // a window without text fields: a game
         }
 
         // From here the space is held back and so is anything typed next, until the word is fixed (or not):
         // the hook never waits, and keys typed meanwhile can't land in the middle of the fix.
         _queue = new(); _queueStart = Environment.TickCount64; _queueLang = cur; _queueHwnd = hwnd;
         _busy = true;
-        _ui.Post(_ => _ = FinishAsync(field, hwnd, hkl, cur, keys, typed, result.Value, cfg, fixer), null);
+        _ui.Post(_ => _ = FinishAsync(field, hwnd, hkl, cur, keys, typed, result.Value, cfg, fixer, edited), null);
         return true;
     }
 
     private async Task FinishAsync(Task<bool>? field, IntPtr hwnd, IntPtr hkl, string cur, (ushort vk, bool shift)[] keys, string typed,
-        (string text, string lang) result, AppConfig cfg, LayoutFixer fixer)
+        (string text, string lang) result, AppConfig cfg, LayoutFixer fixer, bool edited)
     {
         try
         {
-            if (await FieldOkAsync(field, hwnd)) Switch(hwnd, hkl, cur, keys, typed, result, cfg, fixer);
+            bool fieldOk = await FieldOkAsync(field, hwnd);
+            if (fieldOk && (!edited || await StartsAfterBreakAsync(typed))) Switch(hwnd, hkl, cur, keys, typed, result, cfg, fixer);
             else
             {
-                Log.Write("auto switch: skipped a word, not a text field");
+                Log.Write(fieldOk ? "auto switch: skipped a word typed into the middle of other text" : "auto switch: skipped a word, not a text field");
                 _prevLang = null;
                 _history.Clear();
                 Native.SendText(" ");
@@ -261,6 +283,65 @@ internal sealed class AutoSwitch : IDisposable
             Native.SendMarker(); // keys held meanwhile follow once it is through
         }
     }
+
+    /// <summary>
+    /// After Backspace into text we didn't see typed: is the word right after a space or at the start of the field?
+    /// (Then it is a whole word, not the end of a longer one.) Reads the text before the cursor.
+    /// </summary>
+    private static async Task<bool> StartsAfterBreakAsync(string typed)
+    {
+        var check = Task.Run(() =>
+        {
+            try
+            {
+                string? before = NativeTextBefore(typed.Length + 1);
+                if (before == null)
+                {
+                    var el = System.Windows.Automation.AutomationElement.FocusedElement;
+                    if (el == null || !el.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern, out var tpo)) return false;
+                    var sel = ((System.Windows.Automation.TextPattern)tpo).GetSelection();
+                    if (sel.Length == 0) return false;
+                    var r = sel[0].Clone();
+                    r.MoveEndpointByRange(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start, r, System.Windows.Automation.Text.TextPatternRangeEndpoint.End);
+                    r.MoveEndpointByUnit(System.Windows.Automation.Text.TextPatternRangeEndpoint.Start, System.Windows.Automation.Text.TextUnit.Character, -(typed.Length + 1));
+                    before = r.GetText(-1);
+                }
+                before = before.Replace("\r", "");
+                if (Debug) Log.Write($"auto switch: text before the cursor [{before}]");
+                if (!before.EndsWith(typed, StringComparison.OrdinalIgnoreCase)) return false; // not what we think was typed
+                return before.Length == typed.Length || char.IsWhiteSpace(before[^(typed.Length + 1)]);
+            }
+            catch { return false; }
+        });
+        return await Task.WhenAny(check, Task.Delay(400)) == check && check.Result;
+    }
+
+    /// <summary>Last characters before the cursor in a classic text box, or null if the focus isn't one.</summary>
+    private static string? NativeTextBefore(int count)
+    {
+        var fg = GetForegroundWindow();
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(fg, out _), ref info) || info.hwndFocus == IntPtr.Zero) return null;
+        var sb = new System.Text.StringBuilder(64);
+        GetClassName(info.hwndFocus, sb, sb.Capacity);
+        var cls = sb.ToString();
+        if (!cls.Equals("Edit", StringComparison.OrdinalIgnoreCase) && !cls.StartsWith("RichEdit", StringComparison.OrdinalIgnoreCase)) return null;
+        if (SendMessageTimeout(info.hwndFocus, 0x000E, IntPtr.Zero, IntPtr.Zero, 2, 200, out var lenP) == IntPtr.Zero) return null; // WM_GETTEXTLENGTH
+        int len = (int)lenP;
+        if (len > 200000) return null;
+        var text = new System.Text.StringBuilder(len + 2);
+        if (SendMessageTimeout(info.hwndFocus, 0x000D, (IntPtr)(len + 1), text, 2, 200, out _) == IntPtr.Zero) return null; // WM_GETTEXT
+        if (SendMessageTimeout(info.hwndFocus, 0x00B0, IntPtr.Zero, IntPtr.Zero, 2, 200, out var sel) == IntPtr.Zero) return null; // EM_GETSEL
+        long packed = (long)sel;
+        int caret = (int)Math.Max(packed & 0xFFFF, packed >> 16 & 0xFFFF); // end of the selection (some boxes report only the start)
+        var s = text.ToString();
+        caret = Math.Min(caret, s.Length); // a guess past 65535 chars; fine for chat-sized text
+        int from = Math.Max(0, caret - count - 1); // one extra for a \r of a line break
+        return s.Substring(from, caret - from).Replace("\r", "") is var t && t.Length > count ? t[^count..] : t;
+    }
+
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] private static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, System.Text.StringBuilder l, uint flags, uint ms, out IntPtr result);
 
     /// <summary>Only in a real text field (checked when focus moved or the word started), never in a password field.</summary>
     private async Task<bool> FieldOkAsync(Task<bool>? field, IntPtr hwnd)
@@ -295,7 +376,7 @@ internal sealed class AutoSwitch : IDisposable
             if (cfg.LiveIgnoreWords.Contains(Core(conv).ToLowerInvariant()) || !fixer.FixBefore(w.Typed, cur, conv, lang)) break;
             before.Insert(0, (w.Typed, conv, KeyMap.ScreenLength(hkl, w.Keys)));
         }
-        if (Environment.GetEnvironmentVariable("RETYPO_LIVE_DEBUG") == "1")
+        if (Debug)
             Log.Write($"auto switch: {typed} -> {converted} ({cur}->{lang}), history [{string.Join(" ", _history.Select(h => h.Typed + "/" + h.Lang))}], before {before.Count}");
         _history.Clear();
         string original = string.Concat(before.Select(b => b.typed + " ")) + typed;
@@ -346,7 +427,7 @@ internal sealed class AutoSwitch : IDisposable
                 Reset();
             }
             else if (vk == 0x20) { Native.SendText(" "); Reset(keepLang: true); }
-            else if (vk == 0x08) { Native.SendChord(Native.VK_BACK); if (_keys.Count > 0) _keys.RemoveAt(_keys.Count - 1); else { _dirty = true; _history.Clear(); } }
+            else if (vk == 0x08) { Native.SendChord(Native.VK_BACK); BackspaceTracked(); }
             else if (KeyMap.IsTyping(vk))
             {
                 Native.SendText(KeyMap.Text(new[] { (vk, shift) }, _queueLang, caps));
@@ -466,7 +547,12 @@ internal sealed class AutoSwitch : IDisposable
     private void Remember(IntPtr hwnd, bool ok, bool password)
     {
         if (password) { _passwordHwnd = hwnd; _stickyYes = IntPtr.Zero; }
-        else if (ok) { _stickyYes = hwnd; if (_passwordHwnd == hwnd) _passwordHwnd = IntPtr.Zero; }
+        else if (ok)
+        {
+            _stickyYes = hwnd;
+            if (_passwordHwnd == hwnd) _passwordHwnd = IntPtr.Zero;
+            if (_noField.hwnd == hwnd) _noField = default; // it does have text fields after all
+        }
     }
 
     private Task<bool> TextFieldFocusedAsync(IntPtr hwnd)
