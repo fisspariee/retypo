@@ -47,7 +47,15 @@ public static class TT
         int want = lang == "ru" ? 0x419 : lang == "uk" ? 0x422 : 0x409;
         var list = new IntPtr[16];
         int n = GetKeyboardLayoutList(16, list);
-        for (int i = 0; i < n; i++) if ((list[i].ToInt64() & 0xFFFF) == want) return list[i];
+        // "en-intl": an English layout that isn't plain US (US-International with dead keys); "en": plain US first.
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < n; i++)
+            {
+                long h = list[i].ToInt64();
+                if ((h & 0xFFFF) != want) continue;
+                bool plain = ((h >> 16) & 0xFFFF) == want;
+                if (lang == "en-intl" ? !plain : pass == 1 || plain) return list[i];
+            }
         return IntPtr.Zero;
     }
 

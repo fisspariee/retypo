@@ -238,7 +238,7 @@ internal sealed class AutoSwitch : IDisposable
         var cands = targets.Select(l => (KeyMap.Text(keys, l, caps), l)).ToList();
         var result = cands.Count == 0 ? null : fixer.FixLive(typed, cur, cands, _prevLang, _recentCyr);
         if (result == null || cfg.LiveIgnoreWords.Contains(typed.ToLowerInvariant()) ||
-            cfg.LiveIgnoreWords.Contains(Core(result.Value.text).ToLowerInvariant()) || KeyMap.ScreenLength(hkl, keys) < 0)
+            cfg.LiveIgnoreWords.Contains(Core(result.Value.text).ToLowerInvariant()) || KeyMap.ScreenLengthAfterSpace(hkl, keys, out _) < 0)
         {
             _prevLang = fixer.IsWord(typed, cur) ? cur : null;
             if (!edited) _history.Add(new PrevWord(keys, typed, cur, caps));
@@ -257,9 +257,14 @@ internal sealed class AutoSwitch : IDisposable
         // the hook never waits, and keys typed meanwhile can't land in the middle of the fix.
         _queue = new(); _queueStart = Environment.TickCount64; _queueLang = cur; _queueHwnd = hwnd;
         _busy = true;
+        _screen = KeyMap.ScreenLengthAfterSpace(hkl, keys, out _deadEnd);
         _ui.Post(_ => _ = FinishAsync(field, hwnd, hkl, cur, keys, typed, result.Value, cfg, fixer, edited), null);
-        return true;
+        // A word ending on a dead key (` is ё on US-International): the space has to reach the app, which then shows the accent alone.
+        return !_deadEnd;
     }
+
+    private int _screen;      // characters of the word on screen once its space is handled
+    private bool _deadEnd;    // the word ends on a dead key: its space went through and turned into the accent
 
     private async Task FinishAsync(Task<bool>? field, IntPtr hwnd, IntPtr hkl, string cur, (ushort vk, bool shift)[] keys, string typed,
         (string text, string lang) result, AppConfig cfg, LayoutFixer fixer, bool edited)
@@ -273,7 +278,7 @@ internal sealed class AutoSwitch : IDisposable
                 Log.Write(fieldOk ? "auto switch: skipped a word typed into the middle of other text" : "auto switch: skipped a word, not a text field");
                 _prevLang = null;
                 _history.Clear();
-                Native.SendText(" ");
+                if (!_deadEnd) Native.SendText(" ");
             }
         }
         catch (Exception e) { Log.Write("auto switch: " + e.Message); }
@@ -381,7 +386,7 @@ internal sealed class AutoSwitch : IDisposable
         _history.Clear();
         string original = string.Concat(before.Select(b => b.typed + " ")) + typed;
         string replaced = string.Concat(before.Select(b => b.conv + " ")) + converted;
-        int erase = before.Sum(b => b.len + 1) + KeyMap.ScreenLength(hkl, keys); // dead keys can make the screen text shorter
+        int erase = before.Sum(b => b.len + 1) + _screen; // dead keys can make the screen text shorter
         Native.SendChord(erase, Native.VK_BACK);
         Native.SendText(replaced + " ");
         var target = KeyMap.FindLayout(lang);
@@ -683,6 +688,19 @@ internal static class KeyMap
             i++; // the next key is used up
         }
         return n;
+    }
+
+    /// <summary>
+    /// Characters on screen after the word's space: a word ending on a dead key (US-International ` ' " ~ ^)
+    /// shows the accent itself once the space is pressed, and the space is used up.
+    /// </summary>
+    public static int ScreenLengthAfterSpace(IntPtr hkl, (ushort vk, bool shift)[] keys, out bool deadEnd)
+    {
+        int n = ScreenLength(hkl, keys);
+        deadEnd = n < 0;
+        if (!deadEnd) return n;
+        int rest = keys.Length > 1 ? ScreenLength(hkl, keys[..^1]) : 0;
+        return rest < 0 ? -1 : rest + 1;
     }
 
     public static string Text((ushort vk, bool shift)[] keys, string lang, bool caps)

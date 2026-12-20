@@ -174,9 +174,12 @@ public sealed class LayoutFixer
             return null;
         }
         double orig = Score(typed, lang);
+        var cand = candidates.ToList();
+        // A symbol that is a letter in the other layout ("dc`" is "всё"): what was typed isn't really "dc".
+        if (cand.Any(c => _langs.Contains(c.lang) && Letters(c.text) > letters && Score(c.text, c.lang) >= 4)) orig = Math.Min(orig, 1.0);
         if (orig >= (letters >= 3 ? 3.0 : 4.5)) return null; // a normal word as typed
         (string text, string lang, double s)? best = null;
-        foreach (var (text, l) in candidates)
+        foreach (var (text, l) in cand)
         {
             if (!_langs.Contains(l)) continue;
             // "там" is Russian and Ukrainian: the Cyrillic language used last on this line wins a close call.
