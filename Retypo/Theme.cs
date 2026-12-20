@@ -120,8 +120,8 @@ internal sealed class Theme
         }
     }
 
-    /// <summary>"glow" (default); "bands" (old), "sheen", "gradient" only for comparison pictures (RETYPO_INK_STYLE).</summary>
-    public static string InkStyle = Environment.GetEnvironmentVariable("RETYPO_INK_STYLE") ?? "glow";
+    /// <summary>"glow2" (default); "glow", "bands" (old), "sheen", "sheen2", "glass", "gradient" only for comparison pictures (RETYPO_INK_STYLE).</summary>
+    public static string InkStyle = Environment.GetEnvironmentVariable("RETYPO_INK_STYLE") ?? "glow2";
 
     /// <summary>Featured "ink" surface with soft, blurred light on it.</summary>
     public void PaintInk(Graphics g, Rectangle r, int radius, bool muted = false)
@@ -135,6 +135,9 @@ internal sealed class Theme
         g.SetClip(path, CombineMode.Intersect);
         // On the light ink (dark theme) the light is a darker shade; on the dark ink (light theme) a lighter one.
         Color Tone(int a) => Dark ? Color.FromArgb(a, 0, 0, 0) : Color.FromArgb(a, 255, 255, 255);
+        // The opposite tone: light on the dark ink, a deeper shade on the light ink... used for the glass top.
+        Color Tone2(int a) => Dark ? Color.FromArgb(a, 255, 255, 255) : Color.FromArgb(a, 255, 255, 255);
+        Color Light(int a) => Color.FromArgb(a, 255, 255, 255);
         float w = r.Width, h = r.Height;
         switch (InkStyle)
         {
@@ -148,6 +151,22 @@ internal sealed class Theme
             case "glow":
                 Glow(g, new RectangleF(r.X - w * 0.35f, r.Y - h * 0.6f, w * 1.0f, h * 1.4f), Tone(Dark ? 34 : 30));
                 Glow(g, new RectangleF(r.X + w * 0.45f, r.Y + h * 0.35f, w * 0.9f, h * 1.2f), Tone(Dark ? 26 : 22));
+                break;
+            case "glow2": // stronger glow: clearly visible light spots
+                Glow(g, new RectangleF(r.X - w * 0.45f, r.Y - h * 0.7f, w * 1.2f, h * 1.6f), Tone(Dark ? 80 : 70));
+                Glow(g, new RectangleF(r.X + w * 0.4f, r.Y + h * 0.3f, w * 1.0f, h * 1.3f), Tone(Dark ? 60 : 55));
+                break;
+            case "glass": // a soft lighter top like glass, and a glow in the far corner
+                using (var lg = new LinearGradientBrush(new RectangleF(r.X, r.Y - 1, w, h * 0.65f + 2), Light(Dark ? 0 : 60), Light(0), 90f))
+                {
+                    lg.InterpolationColors = new ColorBlend { Colors = new[] { Tone2(Dark ? 70 : 55), Tone2(Dark ? 25 : 20), Tone2(0) }, Positions = new[] { 0f, 0.45f, 1f } };
+                    g.FillRectangle(lg, r.X, r.Y, w, h * 0.65f);
+                }
+                Glow(g, new RectangleF(r.X + w * 0.45f, r.Y + h * 0.35f, w * 0.9f, h * 1.2f), Tone(Dark ? 55 : 45));
+                break;
+            case "sheen2": // the blurred bands, stronger and wider
+                Band(g, r, 0.38f, 0.38f, Tone(Dark ? 70 : 55));
+                Band(g, r, 0.85f, 0.28f, Tone(Dark ? 55 : 45));
                 break;
             case "gradient":
                 using (var lg = new LinearGradientBrush(new RectangleF(r.X - 1, r.Y - 1, w + 2, h + 2), Color.Transparent, Tone(Dark ? 40 : 34), 35f))

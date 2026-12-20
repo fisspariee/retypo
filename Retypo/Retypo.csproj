@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>Retypo</RootNamespace>
     <AssemblyName>Retypo</AssemblyName>
-    <Version>2.5.11</Version>
+    <Version>2.5.12</Version>
     <Product>Retypo</Product>
     <Description>Hotkey text fixer: keyboard layout, typos, punctuation (ru/uk/en)</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
