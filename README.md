@@ -106,6 +106,7 @@ soft grey background, white rounded cards, charcoal accents, light/dark theme. T
 The previous Windows 11 style design is kept in the `design-win11` tag.
 
 ![Dashboard, light theme](docs/dashboard-light.png)
+![Dashboard, dark theme](docs/dashboard-dark.png)
 ![AI providers, dark theme](docs/settings-ai-dark.png)
 ![General settings, light theme](docs/settings-general-light.png)
 

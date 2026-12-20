@@ -10,6 +10,58 @@ using Retypo;
 /// <summary>Renders every settings page to PNG off-screen, without taking focus.</summary>
 internal static class Screens
 {
+    /// <summary>
+    /// Saves the window as it looks on Windows 11: its content under a plain title bar, rounded corners and a soft shadow.
+    /// (DrawToBitmap of an off-screen window paints the old classic frame, so the frame is drawn here instead.)
+    /// </summary>
+    private static void Shot(Form f, string path)
+    {
+        using var full = new Bitmap(f.Width, f.Height);
+        f.DrawToBitmap(full, new Rectangle(0, 0, f.Width, f.Height));
+        var origin = f.PointToScreen(Point.Empty);
+        int bx = origin.X - f.Left, by = origin.Y - f.Top;
+        int cw = f.ClientSize.Width, ch = f.ClientSize.Height;
+        var t = Theme.Current();
+        float k = f.DeviceDpi / 96f;
+        int bar = (int)(32 * k), m = (int)(28 * k), rad = (int)(8 * k);
+        int ww = cw, wh = ch + bar;
+        using var outBmp = new Bitmap(ww + 2 * m, wh + 2 * m, PixelFormat.Format32bppArgb);
+        using var g = Graphics.FromImage(outBmp);
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        g.Clear(Color.Transparent);
+        var win = new Rectangle(m, m, ww, wh);
+        // shadow: rounded rectangles, each a little larger and fainter
+        for (int i = m; i > 0; i -= Math.Max(1, (int)k))
+        {
+            int a = (int)(34 * Math.Pow(1 - i / (double)m, 2.2));
+            using var sp = Theme.Rounded(new RectangleF(win.X - i, win.Y - i + i / 3f, win.Width + 2 * i, win.Height + 2 * i), rad + i);
+            using var sb = new SolidBrush(Color.FromArgb(Math.Max(1, a / 3), 0, 0, 0));
+            g.FillPath(sb, sp);
+        }
+        using var winPath = Theme.Rounded(new RectangleF(win.X, win.Y, win.Width, win.Height), rad);
+        g.SetClip(winPath);
+        using (var b = new SolidBrush(t.Sidebar)) g.FillRectangle(b, win.X, win.Y, win.Width, bar);
+        g.DrawImage(full, new Rectangle(win.X, win.Y + bar, cw, ch), new Rectangle(bx, by, cw, ch), GraphicsUnit.Pixel);
+        // title bar: icon, title, caption buttons
+        AppIcon.Draw(g, new RectangleF(win.X + 12 * k, win.Y + 8 * k, 16 * k, 16 * k), true);
+        using (var font = new Font("Segoe UI", 9f * k, GraphicsUnit.Point))
+        using (var tb = new SolidBrush(t.Text))
+            g.DrawString(f.Text, font, tb, win.X + 38 * k, win.Y + 8 * k);
+        using (var pen = new Pen(t.Text, Math.Max(1f, k)))
+        {
+            float cy = win.Y + bar / 2f, x = win.Right - 23 * k;
+            g.DrawLine(pen, x - 5 * k, cy - 5 * k, x + 5 * k, cy + 5 * k); g.DrawLine(pen, x - 5 * k, cy + 5 * k, x + 5 * k, cy - 5 * k); // close
+            x -= 46 * k;
+            g.DrawRectangle(pen, x - 5 * k, cy - 5 * k, 10 * k, 10 * k); // maximize
+            x -= 46 * k;
+            g.DrawLine(pen, x - 5 * k, cy, x + 5 * k, cy); // minimize
+        }
+        g.ResetClip();
+        using (var border = new Pen(t.Dark ? Color.FromArgb(60, 255, 255, 255) : Color.FromArgb(40, 0, 0, 0), 1)) g.DrawPath(border, winPath);
+        outBmp.Save(path, ImageFormat.Png);
+    }
+
     public static void Render(string dir, string configPath)
     {
         Directory.CreateDirectory(dir);
@@ -33,21 +85,17 @@ internal static class Screens
                 {
                     f.ShowPage(i);
                     Application.DoEvents();
-                    using var bmp = new Bitmap(f.Width, f.Height);
-                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
                     var path = Path.Combine(dir, $"{(dark ? "dark" : "light")}_{i}.png");
-                    bmp.Save(path, ImageFormat.Png);
+                    Shot(f, path);
                     Console.WriteLine(path);
                 }
                 // AI page with the first provider opened in the editor.
                 f.ShowPage(SettingsForm.PageAi);
                 f.ExpandProvider(0);
                 Application.DoEvents();
-                using (var bmp = new Bitmap(f.Width, f.Height))
                 {
-                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
                     var path = Path.Combine(dir, $"{(dark ? "dark" : "light")}_1_editor.png");
-                    bmp.Save(path, ImageFormat.Png);
+                    Shot(f, path);
                     Console.WriteLine(path);
                 }
                 f.Close();

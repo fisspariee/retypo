@@ -120,24 +120,77 @@ internal sealed class Theme
         }
     }
 
-    /// <summary>Featured "ink" surface with soft diagonal bands, as in the reference dashboard.</summary>
+    /// <summary>"glow" (default); "bands" (old), "sheen", "gradient" only for comparison pictures (RETYPO_INK_STYLE).</summary>
+    public static string InkStyle = Environment.GetEnvironmentVariable("RETYPO_INK_STYLE") ?? "glow";
+
+    /// <summary>Featured "ink" surface with soft, blurred light on it.</summary>
     public void PaintInk(Graphics g, Rectangle r, int radius, bool muted = false)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var baseColor = muted ? Pill : Ink;
         using var path = Rounded(new RectangleF(r.X, r.Y, r.Width, r.Height), radius);
         using (var b = new SolidBrush(baseColor)) g.FillPath(b, path);
-        if (muted) return;
+        if (muted || r.Width < 2 || r.Height < 2) return;
         var clip = g.Clip;
         g.SetClip(path, CombineMode.Intersect);
-        var band = Dark ? Color.FromArgb(18, 0, 0, 0) : Color.FromArgb(14, 255, 255, 255);
-        using (var b = new SolidBrush(band))
+        // On the light ink (dark theme) the light is a darker shade; on the dark ink (light theme) a lighter one.
+        Color Tone(int a) => Dark ? Color.FromArgb(a, 0, 0, 0) : Color.FromArgb(a, 255, 255, 255);
+        float w = r.Width, h = r.Height;
+        switch (InkStyle)
         {
-            float h = r.Height, w = r.Width;
-            g.FillPolygon(b, new[] { new PointF(r.X + w * 0.35f, r.Y), new PointF(r.X + w * 0.75f, r.Y), new PointF(r.X + w * 0.45f, r.Bottom), new PointF(r.X + w * 0.05f, r.Bottom) });
-            g.FillPolygon(b, new[] { new PointF(r.X + w * 0.85f, r.Y), new PointF(r.X + w * 1.1f, r.Y), new PointF(r.X + w * 0.8f, r.Bottom), new PointF(r.X + w * 0.55f, r.Bottom) });
+            case "bands":
+                using (var b = new SolidBrush(Tone(Dark ? 18 : 14)))
+                {
+                    g.FillPolygon(b, new[] { new PointF(r.X + w * 0.35f, r.Y), new PointF(r.X + w * 0.75f, r.Y), new PointF(r.X + w * 0.45f, r.Bottom), new PointF(r.X + w * 0.05f, r.Bottom) });
+                    g.FillPolygon(b, new[] { new PointF(r.X + w * 0.85f, r.Y), new PointF(r.X + w * 1.1f, r.Y), new PointF(r.X + w * 0.8f, r.Bottom), new PointF(r.X + w * 0.55f, r.Bottom) });
+                }
+                break;
+            case "glow":
+                Glow(g, new RectangleF(r.X - w * 0.35f, r.Y - h * 0.6f, w * 1.0f, h * 1.4f), Tone(Dark ? 34 : 30));
+                Glow(g, new RectangleF(r.X + w * 0.45f, r.Y + h * 0.35f, w * 0.9f, h * 1.2f), Tone(Dark ? 26 : 22));
+                break;
+            case "gradient":
+                using (var lg = new LinearGradientBrush(new RectangleF(r.X - 1, r.Y - 1, w + 2, h + 2), Color.Transparent, Tone(Dark ? 40 : 34), 35f))
+                    g.FillRectangle(lg, r);
+                Glow(g, new RectangleF(r.X - w * 0.3f, r.Y - h * 0.7f, w * 0.9f, h * 1.3f), Tone(Dark ? 22 : 20));
+                break;
+            default: // "sheen": the old two bands, blurred
+                Band(g, r, 0.40f, 0.30f, Tone(Dark ? 30 : 24));
+                Band(g, r, 0.82f, 0.22f, Tone(Dark ? 24 : 20));
+                break;
         }
         g.Clip = clip;
+    }
+
+    /// <summary>A diagonal band of light across the shape that fades out at both edges (no hard lines).</summary>
+    private static void Band(Graphics g, Rectangle r, float at, float width, Color c)
+    {
+        float w = r.Width, h = r.Height, slant = h * 0.55f; // the band leans to the left going down
+        float cx = r.X + w * at, bw = Math.Max(w * width, 8);
+        // Across the band, at right angles to its slanted edges.
+        float len = (float)Math.Sqrt(h * h + slant * slant), nx = h / len, ny = slant / len, half = bw * nx;
+        float my = r.Y + h / 2f;
+        using var lg = new LinearGradientBrush(new PointF(cx - nx * half, my - ny * half), new PointF(cx + nx * half, my + ny * half), Color.Transparent, Color.Transparent);
+        lg.InterpolationColors = new ColorBlend
+        {
+            Colors = new[] { Color.FromArgb(0, c), Color.FromArgb(c.A / 2, c), c, Color.FromArgb(c.A / 2, c), Color.FromArgb(0, c) },
+            Positions = new[] { 0f, 0.3f, 0.5f, 0.7f, 1f },
+        };
+        lg.WrapMode = WrapMode.TileFlipX;
+        // Only one band: clip the brush's repeats away.
+        using var poly = new GraphicsPath();
+        poly.AddPolygon(new[] { new PointF(cx - bw + slant * 0.5f, r.Y), new PointF(cx + bw + slant * 0.5f, r.Y), new PointF(cx + bw - slant * 0.5f, r.Bottom), new PointF(cx - bw - slant * 0.5f, r.Bottom) });
+        g.FillPath(lg, poly);
+    }
+
+    /// <summary>A round spot of light, brightest in the middle and fading to nothing at its edge.</summary>
+    private static void Glow(Graphics g, RectangleF area, Color c)
+    {
+        using var p = new GraphicsPath();
+        p.AddEllipse(area);
+        using var pg = new PathGradientBrush(p) { CenterColor = c, SurroundColors = new[] { Color.FromArgb(0, c) } };
+        pg.Blend = new Blend { Factors = new[] { 0f, 0.5f, 1f }, Positions = new[] { 0f, 0.5f, 1f } };
+        g.FillPath(pg, p);
     }
 
     private static Color Lighten(Color c, float k) =>
