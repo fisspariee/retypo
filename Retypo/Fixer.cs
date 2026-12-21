@@ -18,6 +18,11 @@ internal sealed class Fixer
     public Stats Stats { get; } = Stats.Load();
     public bool Enabled { get; set; } = true;
     public bool Busy => _busy;
+    /// <summary>A hotkey fix or undo started.</summary>
+    public event Action? Started;
+    /// <summary>It ended: "fixed", "clean" (nothing to change), "undone", or null (skipped or failed).</summary>
+    public event Action<string?>? Finished;
+    private string? _outcome;
     /// <summary>The layout fixer once its word lists are loaded, else null.</summary>
     public LayoutFixer? LayoutReady => _layout is { IsCompletedSuccessfully: true } t ? t.Result : null;
 
@@ -41,13 +46,20 @@ internal sealed class Fixer
     {
         if (_busy) return;
         _busy = true;
+        _outcome = null;
+        Started?.Invoke();
         try { await action(); }
         catch (Exception e)
         {
             Log.Write("ERROR " + e);
+            _outcome = null;
             _notify(L.T("Ошибка: ") + e.Message, true);
         }
-        finally { _busy = false; }
+        finally
+        {
+            _busy = false;
+            Finished?.Invoke(_outcome);
+        }
     }
 
     private async Task<string?> BlockedReasonAsync()
@@ -179,6 +191,7 @@ internal sealed class Fixer
         {
             ClipboardHelper.Restore(saved);
             Record("clean", provider, core.Length);
+            _outcome = "clean";
             if (Config.NotifySuccess) _notify(L.T("Ошибок нет ✓"), false);
             return;
         }
@@ -187,6 +200,7 @@ internal sealed class Fixer
         _last = new LastFix(text, result, hwnd, DateTime.Now);
         Record("fixed", provider == L.T("только раскладка, нет ключа нейросети") ? "local" : provider, core.Length);
         Log.Write($"fixed {text.Length} chars via {provider}");
+        _outcome = "fixed";
         if (Config.NotifySuccess) _notify(L.F("Исправлено ✓ ({0})", provider == "local" ? L.T("только раскладка") : provider), false);
     }
 
@@ -207,7 +221,8 @@ internal sealed class Fixer
         await Task.Delay(50);
         await PasteAsync(_last.Original, saved);
         _last = null;
-        _notify(L.T("Вернул исходный текст"), false);
+        _outcome = "undone";
+        if (Config.NotifySuccess) _notify(L.T("Вернул исходный текст"), false);
     }
 
     private const int MaxWholeText = 4000;

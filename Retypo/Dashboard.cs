@@ -83,8 +83,8 @@ internal sealed class StatCard : FluentControl
         int y = S(84);
         if (Trend != 0)
         {
-            var c = Trend > 0 ? T.Good : T.Bad;
-            if (Featured && T.Dark) c = Trend > 0 ? Color.FromArgb(20, 130, 50) : Color.FromArgb(180, 40, 40);
+            // Neutral: fewer fixes than yesterday is not bad news (fewer mistakes, or just less typing).
+            var c = muted;
             var arrow = Trend > 0 ? "\uE96D" : "\uE96E"; // trending up / down
             TextRenderer.DrawText(g, arrow, Icon12, new Point(x - S(1), y + S(1)), c);
             TextRenderer.DrawText(g, TrendText, Caption, new Point(x + S(16), y), c);
@@ -115,7 +115,7 @@ internal class DashCard : CardPanel
     }
 }
 
-/// <summary>Bar chart of fixes per day with rounded "ink" bars; today is grey like the selected month in the reference.</summary>
+/// <summary>Bar chart of fixes per day: flat rounded bars on faint grid lines; today in the accent color with its value on top.</summary>
 internal sealed class BarChart : DashCard
 {
     private int[] _values = Array.Empty<int>();
@@ -170,13 +170,15 @@ internal sealed class BarChart : DashCard
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var p = Plot;
         int max = NiceMax(_values.DefaultIfEmpty(0).Max());
-        for (int i = 0; i <= 4; i++)
-        {
-            int v = max * i / 4;
-            int y = p.Bottom - p.Height * i / 4;
-            TextRenderer.DrawText(g, v.ToString(), Caption, new Rectangle(S(18), y - S(10), S(40), S(20)), T.Muted,
-                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-        }
+        using (var grid = new Pen(Blend(T.Card, T.Text, T.Dark ? 0.10f : 0.08f), 1))
+            for (int i = 0; i <= 4; i++)
+            {
+                int v = max * i / 4;
+                int y = p.Bottom - p.Height * i / 4;
+                TextRenderer.DrawText(g, v.ToString(), Caption, new Rectangle(S(18), y - S(10), S(40), S(20)), T.Muted,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                g.DrawLine(grid, p.X - S(4), y, p.Right, y);
+            }
         if (_values.Length == 0) return;
         float slot = p.Width / (float)_values.Length;
         int barW = (int)Math.Min(S(46), slot * 0.62f);
@@ -187,9 +189,15 @@ internal sealed class BarChart : DashCard
             int h = Math.Max(_values[i] > 0 ? S(8) : S(4), (int)(p.Height * (_values[i] / (double)max)));
             var bar = new Rectangle(x, p.Bottom - h, barW, h);
             if (_values[i] == 0)
-                FillRounded(g, T.Input, Color.Empty, bar, Math.Min(barW / 2, S(2)));
+                FillRounded(g, i == _highlight ? T.TintOf(T.On) : T.Input, Color.Empty, bar, Math.Min(barW / 2, S(2)));
             else
-                T.PaintInk(g, bar, Math.Min(barW / 3, S(12)), muted: i == _highlight);
+                FillRounded(g, i == _highlight ? T.On : T.Ink, Color.Empty, bar, Math.Min(barW / 3, S(10)));
+            if (i == _highlight && i != _hover)
+            {
+                var v = _values[i].ToString();
+                TextRenderer.DrawText(g, v, BodyStrong, new Rectangle(x - S(20), bar.Top - S(26), barW + S(40), S(22)), T.Text,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom | TextFormatFlags.NoPadding);
+            }
             if (i == _hover)
             {
                 var tip = _values[i].ToString();
@@ -223,7 +231,7 @@ internal sealed class Donut : FluentControl
         int pw = S(7);
         var r = new Rectangle(pw / 2 + 1, pw / 2 + 1, Width - pw - 2, Height - pw - 2);
         using (var track = new Pen(T.Input, pw)) g.DrawEllipse(track, r);
-        using (var arc = new Pen(T.Pill, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+        using (var arc = new Pen(T.Ink, pw) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             if (Value > 0) g.DrawArc(arc, r, -90, (float)(360 * Math.Min(1, Value)));
         TextRenderer.DrawText(g, $"{Value * 100:0}%", BodyStrong, ClientRectangle, T.Text,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -288,16 +296,23 @@ internal sealed class RecentTable : DashCard
             TextRenderer.DrawText(g, r.Chars.ToString(), Body, Cell(3), T.Text, flags);
             TextRenderer.DrawText(g, r.Ms >= 1000 ? L.F("{0:0.0} с", r.Ms / 1000.0) : L.F("{0} мс", r.Ms), Body, Cell(4), T.Text, flags);
 
-            var (label, fill, fg) = r.Result switch
+            // Only a failure gets a chip: a "Done" chip on every row says nothing.
+            switch (r.Result)
             {
-                "fixed" => (L.T("Готово"), T.Pill, Color.White),
-                "clean" => (L.T("Без ошибок"), T.Input, T.Text),
-                _ => (L.T("Ошибка"), T.Bad, Color.White),
-            };
-            var sz = TextRenderer.MeasureText(label, Caption);
-            var pill = new Rectangle(Cell(5).X, y + (S(RowH) - S(26)) / 2, Math.Max(S(76), sz.Width + S(24)), S(26));
-            FillRounded(g, fill, Color.Empty, pill, S(13));
-            TextRenderer.DrawText(g, label, Caption, pill, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                case "fixed":
+                    TextRenderer.DrawText(g, Glyph.Check, Icon12, Cell(5), T.Muted, flags);
+                    break;
+                case "clean":
+                    TextRenderer.DrawText(g, L.T("без ошибок"), Caption, Cell(5), T.Muted, flags);
+                    break;
+                default:
+                    var label = L.T("Ошибка");
+                    var sz = TextRenderer.MeasureText(label, Caption);
+                    var pill = new Rectangle(Cell(5).X, y + (S(RowH) - S(26)) / 2, sz.Width + S(24), S(26));
+                    FillRounded(g, T.TintOf(T.Bad), Color.Empty, pill, S(13));
+                    TextRenderer.DrawText(g, label, Caption, pill, T.Bad, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    break;
+            }
             y += S(RowH);
         }
     }

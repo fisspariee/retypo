@@ -139,8 +139,8 @@ internal sealed class SettingsForm : Form
 
         _navList = new Panel { Dock = DockStyle.Fill, BackColor = _t.Sidebar };
 
-        // Bottom: service links.
-        var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(110), BackColor = _t.Sidebar };
+        // Bottom: service links (config.json lives on the About page: it is for people who edit files by hand).
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = S(10) + S(44) * (_quit != null ? 2 : 1) + S(12), BackColor = _t.Sidebar };
 
         int y = S(10);
         void Link(string icon, string text, Action action)
@@ -150,7 +150,6 @@ internal sealed class SettingsForm : Form
             bottom.Controls.Add(item);
             y += S(44);
         }
-        Link(Glyph.Code, "config.json", () => OpenUrl(AppConfig.ConfigPath));
         Link("\uE897", L.T("Справка"), () => OpenUrl("https://github.com/fisspariee/retypo#readme"));
         if (_quit != null) Link("\uE7E8", L.T("Выйти из Retypo"), () => { Close(); _quit(); });
 
@@ -174,22 +173,8 @@ internal sealed class SettingsForm : Form
         };
         _statusPill = new StatusPill(_t, _getEnabled?.Invoke() ?? true, Hotkey.Pretty(_cfg.HotkeyFix));
         _statusPill.Toggled += on => { _setEnabled?.Invoke(on); _overviewRefresh?.Invoke(); };
-        var avatar = new Panel { Size = new Size(S(42), S(42)), BackColor = _t.Back };
-        avatar.Paint += (_, e) =>
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var b = new SolidBrush(_t.Card)) g.FillEllipse(b, 0, 0, avatar.Width - 1, avatar.Height - 1);
-            AppIcon.Draw(g, new Rectangle(S(9), S(9), S(24), S(24)), _statusPill.On);
-        };
-        _statusPill.Toggled += _ => avatar.Invalidate();
         _header.Controls.Add(_statusPill);
-        _header.Controls.Add(avatar);
-        void Place()
-        {
-            avatar.Location = new Point(_header.Width - avatar.Width - S(36), S(26));
-            _statusPill.Location = new Point(avatar.Left - _statusPill.Width - S(12), S(26));
-        }
+        void Place() => _statusPill.Location = new Point(_header.Width - _statusPill.Width - S(36), S(26));
         _header.Resize += (_, _) => Place();
         _statusPill.SizeChanged += (_, _) => Place();
         return _header;
@@ -363,7 +348,7 @@ internal sealed class SettingsForm : Form
         var uiCard = Card(Glyph.Globe, L.T("Язык интерфейса"), "Русский · Українська · English", ui);
         var clip = Card(Glyph.Clipboard, L.T("Восстанавливать буфер обмена"), L.T("После вставки вернуть то, что было скопировано раньше"),
             Toggle(_cfg.RestoreClipboard, v => _cfg.RestoreClipboard = v));
-        var notify = Card(Glyph.Bell, L.T("Уведомление «Исправлено»"), L.T("Ошибки показываются всегда"),
+        var notify = Card(Glyph.Bell, L.T("Уведомление «Исправлено»"), L.T("Без него об успехе скажет зелёная точка на значке в трее. Ошибки показываются всегда"),
             Toggle(_cfg.NotifySuccess, v => _cfg.NotifySuccess = v));
         var startup = new ToggleSwitch(_t, SafeStartup());
         startup.CheckedChanged += (_, _) => { try { Startup.Set(startup.Checked); } catch { /* ignore */ } };
@@ -405,7 +390,7 @@ internal sealed class SettingsForm : Form
         var cTotal = new StatCard(_t, L.T("За всё время"), _stats.Total.ToString("N0", Ru), L.F("{0} символов", _stats.TotalChars.ToString("N0", Ru)));
         var cAvg = new StatCard(_t, L.T("При наборе"), _stats.LiveWords.ToString("N0", Ru), L.T("слов в нужной раскладке"));
         int ai = _stats.ByProvider.Where(kv => kv.Key != "local").Sum(kv => kv.Value);
-        var cOk = new StatCard(_t, L.T("Нейросетью"), ai.ToString("N0", Ru), L.T("исправлений по горячей клавише"));
+        var cOk = new StatCard(_t, L.T("Нейросетью"), ai.ToString("N0", Ru), L.T("по горячей клавише"));
         p.Controls.Add(new HRow(_t, S(124)).Add(cToday).Add(cTotal).Add(cAvg).Add(cOk));
 
         // chart + range pills
@@ -449,18 +434,21 @@ internal sealed class SettingsForm : Form
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            // Both shortcuts the same size: "undo" is the one you need in a hurry.
             TextRenderer.DrawText(g, L.T("Исправить"), Caption, new Point(S(22), S(58)), _t.Muted);
-            KeyCaps.Draw(g, _t, _cfg.HotkeyFix, S(22), S(80), S(46), big: true);
-            TextRenderer.DrawText(g, L.T("Вернуть как было"), Caption, new Point(S(22), S(146)), _t.Muted);
-            KeyCaps.Draw(g, _t, _cfg.HotkeyUndo, S(22), S(166), S(34), big: false);
+            KeyCaps.Draw(g, _t, _cfg.HotkeyFix, S(22), S(78), S(40), big: true);
+            TextRenderer.DrawText(g, L.T("Вернуть как было"), Caption, new Point(S(22), S(134)), _t.Muted);
+            KeyCaps.Draw(g, _t, _cfg.HotkeyUndo, S(22), S(154), S(40), big: true);
 
-            // inner card, like "Community growth"
             var inner = new Rectangle(S(12), side.Height - S(104), side.Width - S(24), S(92));
             FillRounded(g, _t.Card, _t.Input, inner, S(14));
-            TextRenderer.DrawText(g, L.T("Главная нейросеть"), BodyStrong, new Point(inner.X + S(18), inner.Y + S(22)), _t.Text);
+            TextRenderer.DrawText(g, L.T("Чаще всех исправляет"), BodyStrong, new Point(inner.X + S(18), inner.Y + S(16)), _t.Text);
             var name = top.Key ?? (sum > 0 ? L.T("только раскладка") : L.T("пока нет данных"));
-            TextRenderer.DrawText(g, name, Caption, new Rectangle(inner.X + S(18), inner.Y + S(48), inner.Width - S(110), S(20)), _t.Muted,
+            TextRenderer.DrawText(g, name, Body, new Rectangle(inner.X + S(18), inner.Y + S(40), inner.Width - S(110), S(22)), _t.Text,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+            if (top.Key != null)
+                TextRenderer.DrawText(g, L.T("доля всех исправлений"), Caption, new Rectangle(inner.X + S(18), inner.Y + S(62), inner.Width - S(110), S(20)), _t.Muted,
+                    TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         };
         side.Resize += (_, _) => donut.Location = new Point(side.Width - donut.Width - S(34), side.Height - S(104) + (S(92) - donut.Height) / 2);
         p.Controls.Add(new HRow(_t, S(330)).Add(chart, 1.8f).Add(side, 1f));
@@ -525,6 +513,7 @@ internal sealed class SettingsForm : Form
     private TextBlock _eStatus = null!;
     private FluentButton _eKeyLink = null!, _eEye = null!;
     private bool _editorLoading, _modelsLoading;
+    private Action<bool> _showExtra = _ => { };
     private int _providerStartIndex;
 
     private Control BuildProviders()
@@ -641,7 +630,9 @@ internal sealed class SettingsForm : Form
         grid.Controls.Add(Field(L.T("Модель"), _eModel), 1, 0);
         grid.Controls.Add(Field(L.T("API-ключ"), new Framed(_t, _eKey, S(300))), 0, 1);
         grid.Controls.Add(Field(L.T("Адрес API (base_url)"), new Framed(_t, _eUrl, S(300))), 1, 1);
-        grid.Controls.Add(Field(L.T("Доп. параметры запроса (JSON)"), new Framed(_t, _eExtra, S(300))), 0, 2);
+        var extraField = Field(L.T("Доп. параметры запроса (JSON)"), new Framed(_t, _eExtra, S(300)));
+        extraField.Visible = false; // hidden under "Дополнительно": most people never need it
+        grid.Controls.Add(extraField, 0, 2);
 
         var test = new FluentButton(_t, L.T("Проверить"), true, Glyph.Play);
         _eEye = new FluentButton(_t, "", false, Glyph.View);
@@ -668,9 +659,10 @@ internal sealed class SettingsForm : Form
         up.Click += (_, _) => MoveProvider(-1);
         down.Click += (_, _) => MoveProvider(+1);
         del.Click += (_, _) => RemoveProvider();
+        var more = new FluentButton(_t, L.T("Дополнительно"), false, Glyph.Down);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0, S(6), 0, 0) };
-        foreach (var b in new Control[] { test, _eKeyLink, _eEye, up, down, del })
+        foreach (var b in new Control[] { test, _eKeyLink, _eEye, more, up, down, del })
         {
             b.Margin = new Padding(b == up ? S(24) : 0, 0, S(8), 0);
             buttons.Controls.Add(b);
@@ -681,10 +673,21 @@ internal sealed class SettingsForm : Form
         _eStatus = new TextBlock(_t, "", Caption, _t.Muted) { Dock = DockStyle.Fill, Margin = new Padding(0, S(10), 0, 0) };
         grid.Controls.Add(_eStatus, 0, 4);
         grid.SetColumnSpan(_eStatus, 2);
-        for (int r = 0; r < 5; r++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute, r < 3 ? S(66) : r == 3 ? S(46) : S(30)));
+        for (int r = 0; r < 5; r++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute, r < 2 ? S(66) : r == 2 ? 0 : r == 3 ? S(46) : S(30)));
         ed.Controls.Add(grid);
-        ed.Height = S(66) * 3 + S(46) + S(30) + ed.Padding.Vertical + S(4);
+        int baseHeight = S(66) * 2 + S(46) + S(30) + ed.Padding.Vertical + S(4);
+        ed.Height = baseHeight;
         ed.AttachToPrevious = true;
+        _showExtra = show =>
+        {
+            extraField.Visible = show;
+            grid.RowStyles[2].Height = show ? S(66) : 0;
+            more.Icon = show ? Glyph.Up : Glyph.Down;
+            more.Invalidate();
+            ed.Height = baseHeight + (show ? S(66) : 0);
+            _provPage?.PerformLayout();
+        };
+        more.Click += (_, _) => _showExtra(!extraField.Visible);
 
         foreach (var c in new Control[] { _eName, _eUrl, _eKey, _eExtra })
             c.TextChanged += (_, _) => StoreEditor();
@@ -704,6 +707,7 @@ internal sealed class SettingsForm : Form
         _eEye.Icon = Glyph.View;
         _eExtra.Text = prov.ExtraBody is { Count: > 0 } ? prov.ExtraBody.ToJsonString() : "";
         _eKeyLink.Visible = KeyUrlFor(prov.BaseUrl) != "";
+        _showExtra(false);
         SetStatus("", null);
         _editorLoading = false;
     }
@@ -965,7 +969,7 @@ internal sealed class SettingsForm : Form
             w => _cfg.LiveIgnoreWords.RemoveAll(x => x == w));
         Fill(_liveAppCards, _liveAppsCard, _cfg.LiveExcludedApps.OrderBy(a => a), Glyph.App, L.T("Снова исправлять в этой программе"),
             a => _cfg.LiveExcludedApps.RemoveAll(x => x == a));
-        _liveAppsCard.Margin = new Padding(0, S(14), 0, 0);
+        _liveAppsCard.Margin = new Padding(0, _wordCards.Count > 0 ? S(14) : 0, 0, 0); // a gap only to end the list of words above
         _exPage.PerformLayout();
     }
 
@@ -992,11 +996,30 @@ internal sealed class SettingsForm : Form
     private Control BuildTry()
     {
         var p = Page(L.T("Проверка"));
-        p.Controls.Add(Note(L.T("Напишите что-нибудь с ошибками и нажмите «Исправить». Используются текущие настройки.")));
+        p.Controls.Add(Note(L.T("Напишите что-нибудь с ошибками или возьмите пример и нажмите «Исправить». Используются текущие настройки.")));
 
         var input = new TextBox { Multiline = true, Text = "ghbdtn rfr ltkf? z dxthf yt cvju ghbqnb, ndbnnth gjcvjnhb" };
         var inFrame = new Framed(_t, input, S(600), S(150), _t.Card) { Padding = new Padding(S(18), S(14), S(18), S(14)) };
         input.Font = new Font(UiFamily, 11.5f);
+
+        // Examples: one click fills the box, so the page shows what Retypo does without typing anything.
+        var examples = new (string label, string text)[]
+        {
+            ("ghbdtn rfr ltkf", "ghbdtn rfr ltkf? z dxthf yt cvju ghbqnb, ndbnnth gjcvjnhb"),
+            ("ну я хз че делать…", "ну я хз че делать завтра пойдем гулять или дома посидим"),
+            ("руддщ bro", "руддщ bro, ырщц ьу the ащдвук"),
+            ("ghbdsn ,hfnt", "ghbdsn ,hfnt, zr cghfdb&"),
+        };
+        var chips = examples.Select(ex =>
+        {
+            var b = new FluentButton(_t, ex.label);
+            b.Click += (_, _) => { input.Text = ex.text; input.Focus(); input.SelectionStart = input.TextLength; };
+            return (Control)b;
+        }).ToArray();
+        var chipRow = Row(chips);
+        chipRow.Margin = new Padding(0, 0, 0, S(4));
+        p.Controls.Add(chipRow);
+
         p.Controls.Add(new TextBlock(_t, L.T("Текст с ошибками"), Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
         p.Controls.Add(inFrame);
 
@@ -1004,15 +1027,15 @@ internal sealed class SettingsForm : Form
         var status = new TextBlock(_t, "", Body, _t.Muted);
         var bar = new Panel { Height = S(52), BackColor = _t.Back };
         go.Location = new Point(0, S(10));
-        status.SetBounds(go.Width + S(14), S(16), S(600), S(24));
+        status.SetBounds(go.Width + S(14), S(16), S(760), S(24));
         bar.Controls.Add(go);
         bar.Controls.Add(status);
         p.Controls.Add(bar);
 
-        var output = new TextBox { Multiline = true, ReadOnly = true };
+        var output = new RichTextBox { ReadOnly = true, DetectUrls = false, ScrollBars = RichTextBoxScrollBars.Vertical };
         var outFrame = new Framed(_t, output, S(600), S(150), _t.Card) { Padding = new Padding(S(18), S(14), S(18), S(14)) };
         output.Font = new Font(UiFamily, 11.5f);
-        p.Controls.Add(new TextBlock(_t, L.T("Результат"), Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
+        p.Controls.Add(new TextBlock(_t, L.T("Результат — изменённые слова подсвечены"), Caption, _t.Muted) { Margin = new Padding(S(2), S(4), 0, S(2)) });
         p.Controls.Add(outFrame);
 
         go.Click += async (_, _) =>
@@ -1021,31 +1044,61 @@ internal sealed class SettingsForm : Form
             if (text.Length == 0) return;
             status.Text = L.T("Исправляю…");
             status.Color = _t.Muted;
-            output.Text = "";
+            status.Invalidate();
+            output.Clear();
+            go.Enabled = false;
             var sw = Stopwatch.StartNew();
             try
             {
-                string result = text, provider = L.T("только раскладка");
+                string result = text, provider = "";
                 if (_cfg.LocalLayoutFix) result = (await LayoutFixer.CreateAsync(_cfg.Languages)).Fix(result);
                 var afterLayout = result;
+                bool noKey = false;
                 if (_cfg.UseAi)
                 {
                     try { (result, provider) = await AiClient.CorrectAsync(result, _cfg); }
-                    catch (NoProvidersException) { provider = L.T("только раскладка — нет ключа нейросети"); }
+                    catch (NoProvidersException) { noKey = true; }
                 }
                 result = Casing.Apply(result, afterLayout, _cfg.Capitalization);
-                output.Text = result;
-                status.Text = L.F("✓  {0} · {1:0.0} с", provider, sw.Elapsed.TotalSeconds);
-                status.Color = _t.Good;
+                ShowDiff(output, text, result);
+
+                // What each step did: the layout fix runs here, offline; the AI fixes the rest.
+                int byLayout = TextDiff.ChangedWords(text, afterLayout).Count;
+                int byAi = TextDiff.ChangedWords(afterLayout, result).Count;
+                var parts = new List<string> { L.F("{0:0.0} с", sw.Elapsed.TotalSeconds) };
+                if (byLayout == 0 && byAi == 0) parts.Add(L.T("ошибок нет"));
+                else
+                {
+                    if (byLayout > 0) parts.Add(L.F("раскладка: {0} сл.", byLayout));
+                    if (provider.Length > 0) parts.Add(L.F("{0}: {1} сл.", provider, byAi));
+                }
+                if (noKey) parts.Add(L.T("нейросеть не подключена — нет ключа"));
+                status.Text = "✓  " + string.Join(" · ", parts);
+                status.Color = noKey ? _t.Warn : _t.Good;
             }
             catch (Exception e)
             {
                 status.Text = "✗  " + e.Message;
                 status.Color = _t.Bad;
             }
+            finally { go.Enabled = true; }
             status.Invalidate();
         };
         return p;
+    }
+
+    /// <summary>Puts the fixed text in the box and marks the words that changed.</summary>
+    private void ShowDiff(RichTextBox box, string before, string after)
+    {
+        box.Text = after;
+        var mark = _t.TintOf(_t.On);
+        foreach (var (start, length) in TextDiff.ChangedWords(before, after))
+        {
+            box.Select(start, length);
+            box.SelectionBackColor = mark;
+            box.SelectionColor = _t.Text;
+        }
+        box.Select(0, 0);
     }
 
     // ================================================================ Updates
@@ -1267,11 +1320,14 @@ internal sealed class ProviderRow : Panel, IAutoHeight
         var model = string.IsNullOrWhiteSpace(Provider.Model) ? L.T("модель не указана") : Provider.Model;
         TextRenderer.DrawText(g, model, Theme.Caption, new Point(x, S(37)), Provider.Enabled ? _t.Muted : _t.Disabled);
 
+        // Loud only where something needs you: no key or a failed test. "Key present" stays quiet.
+        var under = _hover ? _t.CardHover : _t.Card;
         string chip; Color fill, fg;
-        if (!Provider.HasKey) { chip = L.T("Нет ключа"); fill = _t.Input; fg = _t.Muted; }
-        else if (LastTest == false) { chip = L.T("Ошибка"); fill = _t.Bad; fg = Color.White; }
-        else if (LastTest == true) { chip = L.T("Работает"); fill = _t.Good; fg = Color.White; }
-        else { chip = L.T("Ключ есть"); fill = _t.Pill; fg = Color.White; }
+        if (!Provider.HasKey) { chip = L.T("Нет ключа"); fill = _t.TintOf(_t.Warn, under); fg = _t.Warn; }
+        else if (LastTest == false) { chip = L.T("Ошибка"); fill = _t.TintOf(_t.Bad, under); fg = _t.Bad; }
+        else if (LastTest == true) { chip = L.T("Работает"); fill = _t.TintOf(_t.Good, under); fg = _t.Good; }
+        else { chip = L.T("Ключ есть"); fill = _t.Input; fg = _t.Muted; }
+        if (!Provider.Enabled) { fill = _t.Input; fg = _t.Disabled; } // switched off: nothing here asks for attention
         var chipSize = TextRenderer.MeasureText(chip, Theme.Caption);
         var chipRect = new Rectangle(_toggle.Left - Math.Max(S(84), chipSize.Width + S(24)) - S(28), (Height - S(26)) / 2, Math.Max(S(84), chipSize.Width + S(24)), S(26));
         FillRounded(g, fill, Color.Empty, chipRect, S(13));
@@ -1282,7 +1338,7 @@ internal sealed class ProviderRow : Panel, IAutoHeight
     }
 }
 
-/// <summary>White pill in the header: status dot, "Retypo включён · Ctrl+Alt+F"; click toggles.</summary>
+/// <summary>Pill in the header: "Включён · Ctrl+Alt+F" with a small switch, so it reads as something you can click.</summary>
 internal sealed class StatusPill : FluentControl
 {
     private string _hotkey;
@@ -1294,15 +1350,23 @@ internal sealed class StatusPill : FluentControl
         On = on;
         _hotkey = hotkey;
         Cursor = Cursors.Hand;
+        TabStop = true;
         Height = S(42);
         Fit();
+        AccessibleRole = AccessibleRole.CheckButton;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.KeyCode is Keys.Space or Keys.Enter) OnClick(EventArgs.Empty);
+        base.OnKeyDown(e);
     }
 
     public string Hotkey { get => _hotkey; set { _hotkey = value; Fit(); Invalidate(); } }
 
     private string Label => On ? L.F("Включён · {0}", _hotkey) : L.T("Выключен");
 
-    private void Fit() => Width = TextRenderer.MeasureText(Label, Theme.Body).Width + S(60);
+    private void Fit() => Width = S(20) + TextRenderer.MeasureText(Label, Theme.Body).Width + S(14) + S(34) + S(14);
 
     protected override void OnClick(EventArgs e)
     {
@@ -1318,10 +1382,18 @@ internal sealed class StatusPill : FluentControl
         var g = e.Graphics;
         Prepare(g);
         PaintBack(g, BackOf(Parent, T.Back), ClientRectangle);
-        Theme.FillRounded(g, Hover ? T.CardHover : T.Card, Color.Empty, new Rectangle(0, 0, Width, Height), Height / 2);
-        var dot = new Rectangle(S(20), Height / 2 - S(5), S(10), S(10));
-        using (var b = new SolidBrush(On ? T.Good : T.Disabled)) g.FillEllipse(b, dot);
-        TextRenderer.DrawText(g, Label, Theme.Body, new Rectangle(S(40), 0, Width - S(44), Height), T.Text,
+        var card = Hover ? T.CardHover : T.Card;
+        Theme.FillRounded(g, card, Color.Empty, new Rectangle(0, 0, Width, Height), Height / 2);
+        TextRenderer.DrawText(g, Label, Theme.Body, new Rectangle(S(20), 0, Width - S(68), Height), On ? T.Text : T.Muted,
             TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+        // the small switch at the right end
+        int tw = S(34), th = S(20);
+        var track = new Rectangle(Width - S(14) - tw, (Height - th) / 2, tw, th);
+        Theme.FillRounded(g, On ? T.On : card, On ? T.On : T.Muted, track, th / 2);
+        int d = On ? S(14) : S(12);
+        int cx = On ? track.Right - th / 2 : track.Left + th / 2;
+        using (var b = new SolidBrush(On ? T.OnText : T.Muted)) g.FillEllipse(b, cx - d / 2, track.Top + (th - d) / 2, d, d);
+        if (Focused && ShowFocusCues)
+            using (var pen = new Pen(T.Text, 1.5f)) using (var p = Theme.Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), Height / 2 - 1)) g.DrawPath(pen, p);
     }
 }

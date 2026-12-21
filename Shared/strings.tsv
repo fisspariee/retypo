@@ -401,3 +401,15 @@ Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4
 Значок появится в трее возле часов. Нажмите Ctrl+Alt+F в любом поле: Retypo исправит весь текст, выделять ничего не нужно. 	Значок з'явиться в треї біля годинника. Натисніть Ctrl+Alt+F у будь-якому полі: Retypo виправить увесь текст, виділяти нічого не треба. 	Its icon appears in the tray next to the clock. Press Ctrl+Alt+F in any text field: Retypo fixes all the text, no need to select anything. 
 Работаю. {0} исправит весь текст в поле, выделять не нужно	Працюю. {0} виправить увесь текст у полі, виділяти не треба	Running. {0} fixes all the text in the field, no need to select it
 Пока пусто. Нажмите горячую клавишу в любом поле с текстом: выделять ничего не нужно.	Поки порожньо. Натисніть гарячу клавішу в будь-якому полі з текстом: виділяти нічого не треба.	Nothing yet. Press the hotkey in any text field: no need to select anything.
+без ошибок	без помилок	no errors
+Чаще всех исправляет	Найчастіше виправляє	Fixes the most
+доля всех исправлений	частка всіх виправлень	share of all fixes
+по горячей клавише	гарячою клавішею	with the hotkey
+Дополнительно	Додатково	Advanced
+Напишите что-нибудь с ошибками или возьмите пример и нажмите «Исправить». Используются текущие настройки.	Напишіть щось із помилками або візьміть приклад і натисніть «Виправити». Використовуються поточні налаштування.	Type something with mistakes or pick an example and press “Fix”. The current settings are used.
+Результат — изменённые слова подсвечены	Результат — змінені слова підсвічено	Result — changed words are highlighted
+ошибок нет	помилок немає	no mistakes
+раскладка: {0} сл.	розкладка: {0} сл.	layout: {0} words
+{0}: {1} сл.	{0}: {1} сл.	{0}: {1} words
+нейросеть не подключена — нет ключа	нейромережу не під'єднано — немає ключа	no AI service connected — no key
+Без него об успехе скажет зелёная точка на значке в трее. Ошибки показываются всегда	Без нього про успіх скаже зелена крапка на значку в треї. Помилки показуються завжди	Without it, a green dot on the tray icon tells you it worked. Errors are always shown

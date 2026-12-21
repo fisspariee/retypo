@@ -186,3 +186,31 @@ internal static class ClipboardHelper
         return null;
     }
 }
+
+/// <summary>Word-level diff for the "Проверка" page: which words of the new text are not in the old one.</summary>
+internal static class TextDiff
+{
+    private static readonly System.Text.RegularExpressions.Regex Word = new(@"\S+", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>Start and length (in <paramref name="after"/>) of every word that is new or changed.</summary>
+    public static System.Collections.Generic.List<(int start, int length)> ChangedWords(string before, string after)
+    {
+        var a = Word.Matches(before).Select(m => m.Value).ToArray();
+        var b = Word.Matches(after).Cast<System.Text.RegularExpressions.Match>().ToArray();
+        int n = a.Length, m = b.Length;
+        // Longest common subsequence of words; whatever of `after` is outside it has changed.
+        var len = new int[n + 1, m + 1];
+        for (int i = n - 1; i >= 0; i--)
+            for (int j = m - 1; j >= 0; j--)
+                len[i, j] = a[i] == b[j].Value ? len[i + 1, j + 1] + 1 : Math.Max(len[i + 1, j], len[i, j + 1]);
+        var changed = new System.Collections.Generic.List<(int, int)>();
+        int x = 0, y = 0;
+        while (y < m)
+        {
+            if (x < n && a[x] == b[y].Value) { x++; y++; }
+            else if (x < n && len[x + 1, y] >= len[x, y + 1]) x++;
+            else { changed.Add((b[y].Index, b[y].Length)); y++; }
+        }
+        return changed;
+    }
+}

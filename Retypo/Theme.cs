@@ -36,6 +36,9 @@ internal sealed class Theme
     public Color Good { get; }
     public Color Bad { get; }
     public Color Warn { get; }
+    /// <summary>State color (switch on, today, focus): the Windows accent, or Windows blue when it is grey.</summary>
+    public Color On { get; }
+    public Color OnText { get; }
 
     public static readonly string UiFamily = FontExists("Segoe UI Variable Text") ? "Segoe UI Variable Text" : "Segoe UI";
     public static readonly string UiStrongFamily = FontExists("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
@@ -92,6 +95,8 @@ internal sealed class Theme
             Good = Color.FromArgb(90, 200, 110);
             Bad = Color.FromArgb(240, 110, 110);
             Warn = Color.FromArgb(230, 180, 60);
+            var acc = SystemAccent();
+            On = acc is Color a ? Lighten(a, 0.35f) : Color.FromArgb(96, 205, 255);
         }
         else
         {
@@ -103,25 +108,33 @@ internal sealed class Theme
             Input = Color.FromArgb(242, 242, 243);
             InputBorder = Color.FromArgb(226, 226, 228);
             Text = Color.FromArgb(20, 20, 20);
-            Muted = Color.FromArgb(122, 122, 122);
+            Muted = Color.FromArgb(100, 100, 100); // 4.8:1 on the grey page, 5.9:1 on cards
             Disabled = Color.FromArgb(178, 178, 178);
             Accent = Color.FromArgb(28, 28, 28);
             AccentHover = Color.FromArgb(55, 55, 55);
             OnAccent = Color.White;
-            Pill = Color.FromArgb(125, 125, 125);
+            Pill = Color.FromArgb(96, 96, 96);
             Ink = Color.FromArgb(30, 30, 30);
             InkText = Color.White;
             InkMuted = Color.FromArgb(190, 190, 190);
             NavSelected = Color.FromArgb(241, 241, 242);
             NavHover = Color.FromArgb(247, 247, 248);
-            Good = Color.FromArgb(40, 160, 70);
-            Bad = Color.FromArgb(205, 60, 60);
-            Warn = Color.FromArgb(185, 125, 0);
+            Good = Color.FromArgb(22, 128, 52);
+            Bad = Color.FromArgb(196, 43, 28);
+            Warn = Color.FromArgb(150, 95, 0);
+            var acc = SystemAccent();
+            On = acc is Color a ? (Luma(a) > 0.45 ? Darken(a, 0.3f) : a) : Color.FromArgb(0, 95, 184);
         }
+        OnText = Luma(On) > 0.5 ? Color.FromArgb(17, 17, 17) : Color.White;
     }
 
-    /// <summary>"glow2" (default); "glow", "bands" (old), "sheen", "sheen2", "glass", "gradient" only for comparison pictures (RETYPO_INK_STYLE).</summary>
-    public static string InkStyle = Environment.GetEnvironmentVariable("RETYPO_INK_STYLE") ?? "glow2";
+    /// <summary>"flat" (default); "glow2", "glow", "bands", "sheen", "sheen2", "glass", "gradient" only for comparison pictures (RETYPO_INK_STYLE).</summary>
+    public static string InkStyle = Environment.GetEnvironmentVariable("RETYPO_INK_STYLE") ?? "flat";
+
+    /// <summary>Soft background tint of a status color: chips like "Нет ключа", "Ошибка".</summary>
+    public Color TintOf(Color c, Color? on = null) => Blend(on ?? Card, c, Dark ? 0.24f : 0.13f);
+
+    private static double Luma(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
 
     /// <summary>Featured "ink" surface with soft, blurred light on it.</summary>
     public void PaintInk(Graphics g, Rectangle r, int radius, bool muted = false)
@@ -130,7 +143,7 @@ internal sealed class Theme
         var baseColor = muted ? Pill : Ink;
         using var path = Rounded(new RectangleF(r.X, r.Y, r.Width, r.Height), radius);
         using (var b = new SolidBrush(baseColor)) g.FillPath(b, path);
-        if (muted || r.Width < 2 || r.Height < 2) return;
+        if (muted || InkStyle == "flat" || r.Width < 2 || r.Height < 2) return;
         var clip = g.Clip;
         g.SetClip(path, CombineMode.Intersect);
         // On the light ink (dark theme) the light is a darker shade; on the dark ink (light theme) a lighter one.
@@ -235,6 +248,18 @@ internal sealed class Theme
         catch { /* default */ }
         return null;
     }
+
+    /// <summary>Windows "Animation effects" setting (Accessibility). Off: no motion, things just change.</summary>
+    public static bool MotionEnabled
+    {
+        get
+        {
+            try { int on = 1; return !SystemParametersInfo(0x1042, 0, ref on, 0) || on != 0; } // SPI_GETCLIENTAREAANIMATION
+            catch { return true; }
+        }
+    }
+
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(int action, int param, ref int value, int winIni);
 
     /// <summary>Tests can force a theme for screenshots.</summary>
     public static bool? Force { get; set; }

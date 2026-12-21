@@ -42,25 +42,51 @@ internal abstract class FluentControl : Control
     }
 }
 
-/// <summary>On/Off switch like in Windows 11 Settings.</summary>
+/// <summary>On/Off switch like in Windows 11 Settings: the knob slides over in 150 ms (instantly with animations off).</summary>
 internal sealed class ToggleSwitch : FluentControl
 {
     private bool _checked;
+    private float _pos;          // 0 = off, 1 = on; between the two while the knob slides
+    private float _from;
+    private long _start;
+    private readonly Timer _timer = new() { Interval = 15 };
+    private const double SlideMs = 150;
     public event EventHandler? CheckedChanged;
 
     public ToggleSwitch(Theme t, bool value) : base(t)
     {
         _checked = value;
+        _pos = value ? 1 : 0;
         Size = new Size(S(46), S(24));
         Cursor = Cursors.Hand;
         TabStop = true;
+        _timer.Tick += (_, _) => Step();
     }
 
     public bool Checked
     {
         get => _checked;
-        set { if (_checked == value) return; _checked = value; Invalidate(); CheckedChanged?.Invoke(this, EventArgs.Empty); }
+        set { if (_checked == value) return; _checked = value; Slide(); CheckedChanged?.Invoke(this, EventArgs.Empty); }
     }
+
+    private void Slide()
+    {
+        if (!IsHandleCreated || !Visible || !MotionEnabled) { _timer.Stop(); _pos = _checked ? 1 : 0; Invalidate(); return; }
+        _from = _pos; // a click mid-slide turns the knob around from where it is
+        _start = System.Diagnostics.Stopwatch.GetTimestamp();
+        _timer.Start();
+    }
+
+    private void Step()
+    {
+        double t = System.Diagnostics.Stopwatch.GetElapsedTime(_start).TotalMilliseconds / SlideMs;
+        if (t >= 1) { t = 1; _timer.Stop(); }
+        float eased = 1 - (float)Math.Pow(1 - t, 3); // ease-out: moves at once, settles softly
+        _pos = _from + ((_checked ? 1 : 0) - _from) * eased;
+        Invalidate();
+    }
+
+    protected override void Dispose(bool disposing) { if (disposing) _timer.Dispose(); base.Dispose(disposing); }
 
     protected override void OnClick(EventArgs e) { Focus(); Checked = !Checked; base.OnClick(e); }
     protected override void OnKeyDown(KeyEventArgs e) { if (e.KeyCode == Keys.Space) Checked = !Checked; base.OnKeyDown(e); }
@@ -71,15 +97,17 @@ internal sealed class ToggleSwitch : FluentControl
         Prepare(g);
         int w = S(44), h = S(24);
         var track = new Rectangle(Width - w - 1, (Height - h) / 2, w, h);
-        bool on = _checked && Enabled;
-        Color fill = on ? (Hover ? T.AccentHover : T.Accent) : (Hover ? T.CardHover : Color.Transparent);
-        Color border = on ? fill : (Enabled ? T.Muted : T.Disabled);
-        FillRounded(g, fill == Color.Transparent ? BackOf(Parent, T.Card) : fill, border, track, h / 2);
-        int d = _checked ? S(18) : Pressed || Hover ? S(16) : S(14);
-        int cx = _checked ? track.Right - h / 2 : track.Left + h / 2;
-        var knob = new Rectangle(cx - d / 2, track.Top + (h - d) / 2, d, d);
-        using (var b = new SolidBrush(on ? T.OnAccent : (Enabled ? T.Muted : T.Disabled))) g.FillEllipse(b, knob);
-
+        float p = _pos;
+        var under = BackOf(Parent, T.Card);
+        Color offFill = Hover ? T.CardHover : under, offLine = Enabled ? T.Muted : T.Disabled;
+        Color onFill = !Enabled ? T.Input : Hover ? Blend(T.On, T.Text, 0.12f) : T.On;
+        FillRounded(g, Blend(offFill, onFill, p), Blend(offLine, onFill, p), track, h / 2);
+        float dOff = Pressed || Hover ? S(16) : S(14), d = dOff + (S(18) - dOff) * p;
+        float cx = track.Left + h / 2f + (w - h) * p;
+        var knobColor = Blend(offLine, Enabled ? T.OnText : T.Disabled, p);
+        using (var b = new SolidBrush(knobColor)) g.FillEllipse(b, cx - d / 2, track.Top + (h - d) / 2f, d, d);
+        if (Focused && ShowFocusCues)
+            using (var pen = new Pen(T.Text, 1.5f)) using (var fp = Rounded(new RectangleF(track.X - 2.5f, track.Y - 2.5f, w + 5, h + 5), h / 2 + 3)) g.DrawPath(pen, fp);
     }
 }
 
@@ -184,7 +212,7 @@ internal sealed class Framed : Panel
         inner.BackColor = _fill;
         inner.ForeColor = t.Text;
         inner.Font = Body;
-        if (inner is TextBox tb) tb.BorderStyle = BorderStyle.None;
+        if (inner is TextBoxBase tb) tb.BorderStyle = BorderStyle.None;
         inner.Dock = DockStyle.Fill;
         Controls.Add(inner);
         Margin = new Padding(0);
@@ -201,7 +229,7 @@ internal sealed class Framed : Panel
         var g = e.Graphics;
         PaintBack(g, BackOf(Parent, _t.Card), ClientRectangle);
         bool focus = Inner.ContainsFocus;
-        FillRounded(g, _fill, focus ? _t.Accent : _fill == _t.Input ? _t.InputBorder : _fill, new Rectangle(0, 0, Width, Height), _fill == _t.Input ? FieldRadius : S(16));
+        FillRounded(g, _fill, focus ? _t.On : _fill == _t.Input ? _t.InputBorder : _fill, new Rectangle(0, 0, Width, Height), _fill == _t.Input ? FieldRadius : S(16));
     }
 }
 
@@ -365,7 +393,9 @@ internal sealed class SettingCard : Panel, IAutoHeight
 internal class CardPanel : Panel
 {
     private readonly Theme _t;
-    public Color? Fill { get; set; }
+    private Color? _fill;
+    /// <summary>Card color. It is also the BackColor, so rounded children (buttons, fields) paint their corners in it.</summary>
+    public Color? Fill { get => _fill; set { _fill = value; BackColor = value ?? _t.Card; Invalidate(); } }
     public Color? Border { get; set; }
 
     public CardPanel(Theme t)
@@ -655,7 +685,7 @@ internal sealed class ComboField : Panel
         PaintBack(g, BackOf(Parent, _t.Card), ClientRectangle);
         var fill = _hover && _box == null ? Blend(_t.Input, _t.Text, 0.04f) : _t.Input;
         bool focus = ContainsFocus && _box != null;
-        FillRounded(g, fill, focus ? _t.Accent : _t.InputBorder, new Rectangle(0, 0, Width, Height), FieldRadius);
+        FillRounded(g, fill, focus ? _t.On : _t.InputBorder, new Rectangle(0, 0, Width, Height), FieldRadius);
         if (_box == null)
             TextRenderer.DrawText(g, Text, Body, new Rectangle(S(13), 0, Width - S(48), Height), _t.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);

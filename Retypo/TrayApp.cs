@@ -73,6 +73,7 @@ internal sealed class TrayApp : ApplicationContext
         _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenSettings(); };
         _tray.BalloonTipClicked += (_, _) => { var a = _balloonClick; _balloonClick = null; a?.Invoke(); };
         _tray.BalloonTipClosed += (_, _) => _balloonClick = null;
+        WireFeedback();
 
         // A second launch (Start menu, installer) asks this copy to show its window; the installer asks it to quit.
         var ui = System.Threading.SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
@@ -357,6 +358,8 @@ internal sealed class TrayApp : ApplicationContext
     private void Quit()
     {
         _updateTimer.Stop();
+        _busyDelay.Dispose();
+        _doneHold.Dispose();
         _auto.Dispose();
         _fixer.Stats.Save();
         foreach (var w in _waits) w.Unregister(null);
@@ -401,13 +404,46 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception e) { Log.Write("notification icon refresh: " + e.Message); }
     }
 
-    /// <summary>The app logo (grey when disabled).</summary>
-    private static Icon MakeIcon(bool enabled)
+    /// <summary>The app logo (grey when disabled), optionally with a status dot in the corner.</summary>
+    private static Icon MakeIcon(bool enabled, Color? dot = null)
     {
         int size = SystemInformation.SmallIconSize.Width * 2 > 32 ? 64 : 32;
         using var bmp = AppIcon.Render(size, enabled);
+        if (dot is Color c)
+        {
+            using var g = Graphics.FromImage(bmp);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float d = size * 0.46f, x = size - d, y = size - d;
+            using (var ring = new SolidBrush(Color.White)) g.FillEllipse(ring, x - size * 0.04f, y - size * 0.04f, d + size * 0.04f, d + size * 0.04f);
+            using (var b = new SolidBrush(c)) g.FillEllipse(b, x, y, d - size * 0.04f, d - size * 0.04f);
+        }
         return Icon.FromHandle(bmp.GetHicon());
     }
+
+    // ------------------------------------------------------------ hotkey feedback in the tray
+    // The hotkey is pressed many times a day: no pop-up, no animation. If the AI takes longer than 300 ms
+    // the tray icon gets a blue dot ("working"); when it is done, a green dot for a moment ("fixed").
+    private Icon? _iconBusy, _iconDone;
+    private readonly Timer _busyDelay = new() { Interval = 300 };
+    private readonly Timer _doneHold = new() { Interval = 900 };
+
+    private void WireFeedback()
+    {
+        var t = Theme.Current();
+        _iconBusy = MakeIcon(true, t.Dark ? Color.FromArgb(0, 120, 212) : t.On);
+        _iconDone = MakeIcon(true, Color.FromArgb(16, 137, 62));
+        _busyDelay.Tick += (_, _) => { _busyDelay.Stop(); if (_fixer.Busy) _tray.Icon = _iconBusy; };
+        _doneHold.Tick += (_, _) => { _doneHold.Stop(); RestoreIcon(); };
+        _fixer.Started += () => { _doneHold.Stop(); _busyDelay.Start(); };
+        _fixer.Finished += outcome =>
+        {
+            _busyDelay.Stop();
+            if (outcome is "fixed" or "undone") { _tray.Icon = _iconDone; _doneHold.Start(); }
+            else RestoreIcon();
+        };
+    }
+
+    private void RestoreIcon() => _tray.Icon = _fixer.Enabled ? _iconOn : _iconOff;
 }
 
 /// <summary>Hidden window that receives WM_HOTKEY.</summary>

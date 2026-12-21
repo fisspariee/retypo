@@ -50,7 +50,8 @@ public sealed class AppConfig
     public string Capitalization { get; set; } = Casing.Auto;
     public double TimeoutSec { get; set; } = 5;
     public double TotalTimeoutSec { get; set; } = 12;
-    public bool NotifySuccess { get; set; } = true;
+    /// <summary>Off by default: the tray icon already shows "working" and "fixed"; a pop-up for every fix is noise.</summary>
+    public bool NotifySuccess { get; set; } = false;
     public bool RestoreClipboard { get; set; } = true;
     public int RestoreDelayMs { get; set; } = 400;
     public bool SelectLineIfNothingSelected { get; set; } = true;
