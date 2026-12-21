@@ -115,6 +115,14 @@ internal sealed class Fixer
             Stats.Save();
         }
 
+        bool byUs = false; // nothing was selected, so Retypo selected the line or the whole field
+        // The text stays as it was. If Retypo selected it, drop the selection: the next key typed would replace the whole text.
+        void LeaveAsIs()
+        {
+            ClipboardHelper.Restore(saved);
+            if (byUs && Native.GetForegroundWindow() == hwnd) Native.SendChord(Native.VK_RIGHT);
+        }
+
         var text = await ClipboardHelper.CopySelectionAsync();
         var mode = NothingSelected.Normalize(Config.WhenNothingSelected);
         if (mode == NothingSelected.All && CodeEditors.Contains(app)) mode = NothingSelected.Line; // never the whole file
@@ -128,12 +136,14 @@ internal sealed class Fixer
         }
         if (string.IsNullOrEmpty(text) && mode == NothingSelected.Line)
         {
+            byUs = true;
             Native.SendChord(Native.VK_SHIFT, Native.VK_HOME); // select from the cursor to the line start
             await Task.Delay(50);
             text = await ClipboardHelper.CopySelectionAsync();
         }
         else if (string.IsNullOrEmpty(text) && mode == NothingSelected.All)
         {
+            byUs = true;
             Native.SendChord(Native.VK_CONTROL, Native.VK_A); // the whole text of the field
             await Task.Delay(50);
             text = await ClipboardHelper.CopySelectionAsync();
@@ -147,6 +157,7 @@ internal sealed class Fixer
         }
         if (string.IsNullOrWhiteSpace(text))
         {
+            if (byUs && !string.IsNullOrEmpty(text)) Native.SendChord(Native.VK_RIGHT); // only spaces in the field
             ClipboardHelper.Restore(saved);
             _notify(L.T("Нечего исправлять: текст не выделен"), false);
             return;
@@ -170,7 +181,7 @@ internal sealed class Fixer
             }
             catch (AllProvidersFailedException e)
             {
-                ClipboardHelper.Restore(saved);
+                LeaveAsIs();
                 Record("error", "", core.Length);
                 _notify(L.T("Не исправлено: ") + Shorten(e.Message, 220), true);
                 return; // don't touch the text
@@ -189,10 +200,18 @@ internal sealed class Fixer
         var result = lead + fixedText + trail;
         if (result == text)
         {
-            ClipboardHelper.Restore(saved);
+            LeaveAsIs();
             Record("clean", provider, core.Length);
             _outcome = "clean";
             if (Config.NotifySuccess) _notify(L.T("Ошибок нет ✓"), false);
+            return;
+        }
+
+        if (!SameText(await ClipboardHelper.CopySelectionAsync(), text))
+        {
+            // Edited, or the selection dropped, while the AI was working: a paste would land in the wrong place.
+            ClipboardHelper.Restore(saved);
+            _notify(L.T("Вы меняли текст, пока я работал, поэтому он не тронут"), true);
             return;
         }
 
@@ -214,15 +233,47 @@ internal sealed class Fixer
         }
         await Native.WaitModifiersReleasedAsync();
         var saved = ClipboardHelper.Save();
-        // The cursor is right after the pasted text: select it back, then paste the original.
-        // Count what the user sees as characters: an emoji is one Shift+Left, not two UTF-16 units.
-        int n = new System.Globalization.StringInfo(_last.Fixed.Replace("\r\n", "\n")).LengthInTextElements;
-        Native.SendChord(n, Native.VK_SHIFT, Native.VK_LEFT);
-        await Task.Delay(50);
+        if (!await SelectBackAsync(_last.Fixed))
+        {
+            Native.SendChord(Native.VK_RIGHT);
+            ClipboardHelper.Restore(saved);
+            _notify(L.T("Текст уже изменился. Поставьте курсор сразу после исправленного текста и нажмите ещё раз"), true);
+            return;
+        }
         await PasteAsync(_last.Original, saved);
         _last = null;
         _outcome = "undone";
         if (Config.NotifySuccess) _notify(L.T("Вернул исходный текст"), false);
+    }
+
+    /// <summary>Equal except for spaces and line breaks, which some programs copy differently each time.</summary>
+    private static bool SameText(string? a, string b) => a != null && Letters(a) == Letters(b);
+    private static string Letters(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c)));
+
+    /// <summary>
+    /// Selects the text just before the cursor if it is this one; false if something else is there, such as text typed since.
+    /// Programs step over a joined emoji differently (one Shift+Left or several), so what got selected is checked and corrected.
+    /// </summary>
+    private static async Task<bool> SelectBackAsync(string text)
+    {
+        static string Lines(string s) => s.Replace("\r\n", "\n").Replace('\r', '\n');
+        static int Steps(string s) => new System.Globalization.StringInfo(s).LengthInTextElements;
+        text = Lines(text);
+        Native.SendChord(Steps(text), Native.VK_SHIFT, Native.VK_LEFT);
+        for (int i = 0; i < 8; i++)
+        {
+            await Task.Delay(50);
+            var got = await ClipboardHelper.CopySelectionAsync();
+            if (string.IsNullOrEmpty(got)) return false;
+            got = Lines(got);
+            if (got == text) return true;
+            if (got.Length < text.Length && text.EndsWith(got, StringComparison.Ordinal))
+                Native.SendChord(Steps(text[..^got.Length]), Native.VK_SHIFT, Native.VK_LEFT);
+            else if (got.Length > text.Length && got.EndsWith(text, StringComparison.Ordinal))
+                Native.SendChord(Steps(got[..^text.Length]), Native.VK_SHIFT, Native.VK_RIGHT);
+            else return SameText(got, text);
+        }
+        return false;
     }
 
     private const int MaxWholeText = 4000;

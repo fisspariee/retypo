@@ -387,6 +387,8 @@ Retypo обновлён до версии {0} и снова работает в 
 {0}: {1} сл.	{0}: {1} сл.	{0}: {1} words
 нейросеть не подключена — нет ключа	нейромережу не під'єднано — немає ключа	no AI service connected — no key
 Без него об успехе скажет зелёная точка на значке в трее. Ошибки показываются всегда	Без нього про успіх скаже зелена крапка на значку в треї. Помилки показуються завжди	Without it, a green dot on the tray icon tells you it worked. Errors are always shown
+Вы меняли текст, пока я работал, поэтому он не тронут	Ви змінювали текст, поки я працював, тому його не змінено	You edited the text while I was working, so it was left alone
+Текст уже изменился. Поставьте курсор сразу после исправленного текста и нажмите ещё раз	Текст уже змінився. Поставте курсор одразу після виправленого тексту й натисніть ще раз	The text has changed. Put the cursor right after the corrected text and press again
 # Looked up by value, not as literals in code: installer step names and provider names from config.json
 Установка	Встановлення	Installation
 Подтверждение	Підтвердження	Confirm
