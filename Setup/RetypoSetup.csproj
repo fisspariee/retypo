@@ -13,7 +13,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>RetypoSetup</RootNamespace>
     <AssemblyName>RetypoSetup</AssemblyName>
-    <Version>2.5.16</Version>
+    <Version>2.5.17</Version>
     <Product>Retypo</Product>
     <Description>Retypo installer</Description>
     <ApplicationIcon>..\Retypo\app.ico</ApplicationIcon>

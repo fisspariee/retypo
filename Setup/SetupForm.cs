@@ -359,7 +359,7 @@ internal sealed class SetupForm : Form
             var circle = new Rectangle(r.X + S(10), r.Y + (r.Height - c) / 2, c, c);
             Color fill = done ? T.Accent : current ? (_failed && IsDonePage ? T.Bad : T.Accent) : T.Input;
             using (var b = new SolidBrush(fill)) g.FillEllipse(b, circle);
-            if (done) TextRenderer.DrawText(g, Th.GCheck, Th.IconSmall, circle, T.OnAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            if (done) Retypo.Icons.Draw(g, Th.GCheck, circle, T.OnAccent, S(16));
             else TextRenderer.DrawText(g, (i + 1).ToString(), Th.Caption, circle, current ? T.OnAccent : T.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g, L.T(_steps[i]), current ? Th.BodyStrong : Th.Nav, new Rectangle(circle.Right + S(12), r.Y, r.Width - c - S(30), r.Height),
                 current || done ? T.Text : T.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
@@ -798,8 +798,7 @@ internal sealed class SetupForm : Form
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new Rectangle(0, 0, S(63), S(63));
             using (var b = new SolidBrush(_failed ? T.Bad : T.Accent)) g.FillEllipse(b, r);
-            TextRenderer.DrawText(g, _failed ? "\uE711" : Th.GCheck, Th.IconBig, r, _failed ? Color.White : T.OnAccent,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Retypo.Icons.Draw(g, _failed ? Th.GClose : Th.GCheck, r, _failed ? Color.White : T.OnAccent, S(34));
         };
         EnableDoubleBuffer(_doneIcon);
         card.Controls.Add(_doneIcon);
@@ -912,8 +911,7 @@ internal sealed class InfoList : CardBox
             var (glyph, title, desc) = Rows[i];
             var c = new Rectangle(S(22), y + S(6), S(38), S(38));
             using (var b = new SolidBrush(i == ErrorRow ? T.Bad : T.Input)) g.FillEllipse(b, c);
-            TextRenderer.DrawText(g, i == ErrorRow ? Th.GError : glyph, Th.Icon, c, i == ErrorRow ? Color.White : T.Text,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Retypo.Icons.Draw(g, i == ErrorRow ? Th.GError : glyph, c, i == ErrorRow ? Color.White : T.Text, S(20));
             TextRenderer.DrawText(g, title, Th.BodyStrong, new Point(S(76), y + S(4)), T.Text, TextFormatFlags.NoPrefix);
             TextRenderer.DrawText(g, desc, Th.Caption, new Rectangle(S(76), y + S(28), Width - S(96) - (i == ErrorRow ? S(130) : 0), S(34)),
                 i == ErrorRow ? T.Bad : T.Muted, TextFormatFlags.NoPrefix | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);

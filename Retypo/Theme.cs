@@ -44,7 +44,6 @@ internal sealed class Theme
     public static readonly string UiStrongFamily = FontExists("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
     public static readonly string DisplayFamily = FontExists("Segoe UI Variable Display") ? "Segoe UI Variable Display" : "Segoe UI";
     public static readonly string DisplayStrongFamily = FontExists("Segoe UI Variable Display Semib") ? "Segoe UI Variable Display Semib" : "Segoe UI Semibold";
-    public static readonly string IconFamily = FontExists("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
     public static readonly Font Body = new(UiFamily, 10f);
     public static readonly Font BodyStrong = new(UiStrongFamily, 10f);
@@ -55,9 +54,6 @@ internal sealed class Theme
     public static readonly Font PageTitle = new(DisplayFamily, 20f);
     public static readonly Font Number = new(DisplayStrongFamily, 19f);
     public static readonly Font Logo = new(DisplayStrongFamily, 17f);
-    public static readonly Font Icon16 = new(IconFamily, 12f);
-    public static readonly Font Icon12 = new(IconFamily, 9f);
-    public static readonly Font Icon24 = new(IconFamily, 18f);
 
     public static int CardRadius => S(18);
     public static int FieldRadius => S(10);
@@ -350,14 +346,15 @@ internal sealed class Theme
         Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
 }
 
-/// <summary>Segoe Fluent Icons / MDL2 glyphs used in the UI.</summary>
+/// <summary>Names of the icons used in the UI: Retypo's own vector icons (Shared/Icons.cs).</summary>
 internal static class Glyph
 {
-    public const string Home = "\uE80F", Settings = "\uE713", Keyboard = "\uE765", Robot = "\uE99A",
-        Blocked = "\uE733", Edit = "\uE70F", Info = "\uE946", Globe = "\uE774", Clipboard = "\uE77F",
-        Bell = "\uEA8F", Power = "\uE7E8", Clock = "\uE916", Font = "\uE8D2", Text = "\uE8E9", Add = "\uE710",
-        Delete = "\uE74D", Up = "\uE70E", Down = "\uE70D", Open = "\uE8A7", Folder = "\uE838", Code = "\uE943",
-        Shield = "\uEA18", Lock = "\uE72E", Undo = "\uE7A7", Check = "\uE73E", Error = "\uE783", App = "\uE71D",
-        Key = "\uE8D7", Play = "\uE768", Refresh = "\uE72C", View = "\uE890", Hide = "\uED1A", Heart = "\uEB51",
-        Cursor = "\uE8B0", ChevronRight = "\uE76C", Sparkle = "\uE945";
+    public const string Home = Icons.Home, Settings = Icons.Settings, Keyboard = Icons.Keyboard, Robot = Icons.Ai,
+        Blocked = Icons.Blocked, Edit = Icons.Edit, Info = Icons.Info, Help = Icons.Help, Globe = Icons.Globe,
+        Clipboard = Icons.Clipboard, Bell = Icons.Bell, Power = Icons.Power, Clock = Icons.Clock, Font = Icons.Font,
+        Text = Icons.Languages, Add = Icons.Add, Close = Icons.Close, Delete = Icons.Delete, Up = Icons.Up, Down = Icons.Down,
+        Open = Icons.Open, Folder = Icons.Folder, Code = Icons.Code, Shield = Icons.Shield, Lock = Icons.Lock,
+        Undo = Icons.Undo, Check = Icons.Check, Error = Icons.Error, App = Icons.App, Key = Icons.Key, Play = Icons.Play,
+        Refresh = Icons.Refresh, View = Icons.View, Hide = Icons.Hide, Heart = Icons.Heart, Cursor = Icons.Cursor,
+        ChevronRight = Icons.ChevronRight, Sparkle = Icons.Wand, TrendUp = Icons.TrendUp, TrendDown = Icons.TrendDown;
 }

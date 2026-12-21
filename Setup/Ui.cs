@@ -18,7 +18,6 @@ internal sealed class Th
     public static readonly string UiStrong = Has("Segoe UI Variable Text Semibold") ? "Segoe UI Variable Text Semibold" : "Segoe UI Semibold";
     public static readonly string Display = Has("Segoe UI Variable Display") ? "Segoe UI Variable Display" : "Segoe UI";
     public static readonly string DisplayStrong = Has("Segoe UI Variable Display Semib") ? "Segoe UI Variable Display Semib" : "Segoe UI Semibold";
-    public static readonly string IconFamily = Has("Segoe Fluent Icons") ? "Segoe Fluent Icons" : "Segoe MDL2 Assets";
 
     public static readonly Font Body = new Font(UiFamily, 10f);
     public static readonly Font BodyStrong = new Font(UiStrong, 10f);
@@ -28,12 +27,12 @@ internal sealed class Th
     public static readonly Font Title = new Font(Display, 20f);
     public static readonly Font Big = new Font(DisplayStrong, 22f);
     public static readonly Font Logo = new Font(DisplayStrong, 17f);
-    public static readonly Font Icon = new Font(IconFamily, 12f);
-    public static readonly Font IconSmall = new Font(IconFamily, 9f);
-    public static readonly Font IconBig = new Font(IconFamily, 22f);
 
-    public const string GCheck = "\uE73E", GShield = "\uEA18", GPerson = "\uE77B", GFolder = "\uE838", GError = "\uE783",
-        GDownload = "\uE896", GLock = "\uE72E", GDelete = "\uE74D", GRefresh = "\uE72C", GInfo = "\uE946";
+    // Retypo's own vector icons (Shared/Icons.cs), the same set as the app.
+    public const string GCheck = Retypo.Icons.Check, GShield = Retypo.Icons.Shield, GPerson = Retypo.Icons.Person,
+        GFolder = Retypo.Icons.Folder, GError = Retypo.Icons.Error, GDownload = Retypo.Icons.Download, GLock = Retypo.Icons.Lock,
+        GDelete = Retypo.Icons.Delete, GRefresh = Retypo.Icons.Refresh, GInfo = Retypo.Icons.Info,
+        GClose = Retypo.Icons.Close, GMinus = Retypo.Icons.Minus;
 
     private static bool Has(string name)
     {
@@ -225,7 +224,7 @@ internal sealed class Pill : Owner
         {
             int tw = TextRenderer.MeasureText(Text, Th.Body).Width, total = tw + Th.S(24);
             int x = (Width - total) / 2;
-            TextRenderer.DrawText(g, Glyph, Th.IconSmall, new Rectangle(x, 0, Th.S(18), Height), fg, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+            Retypo.Icons.Draw(g, Glyph, new Rectangle(x, 0, Th.S(18), Height), fg, Th.S(16));
             textRect = new Rectangle(x + Th.S(24), 0, tw + 2, Height);
         }
         TextRenderer.DrawText(g, Text, Th.Body, textRect, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
@@ -265,7 +264,7 @@ internal sealed class CheckRow : Owner
         if (_checked && Enabled)
         {
             Th.Fill(g, r, Th.S(6), Hover ? T.AccentHover : T.Accent);
-            TextRenderer.DrawText(g, Th.GCheck, Th.IconSmall, r, T.OnAccent, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Retypo.Icons.Draw(g, Th.GCheck, r, T.OnAccent, Th.S(16), Math.Max(1.6f, Th.S(2)));
         }
         else
         {
@@ -320,7 +319,7 @@ internal sealed class ChoiceCard : Owner
         int c = Th.S(40), cy = (Height - c) / 2;
         var circle = new Rectangle(Th.S(18), cy, c, c);
         using (var b = new SolidBrush(_selected ? T.Accent : T.Input)) g.FillEllipse(b, circle);
-        TextRenderer.DrawText(g, Glyph, Th.Icon, circle, _selected ? T.OnAccent : T.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        Retypo.Icons.Draw(g, Glyph, circle, _selected ? T.OnAccent : T.Text, Th.S(20));
 
         int tx = circle.Right + Th.S(16), right = Width - Th.S(54);
         TextRenderer.DrawText(g, Text, Th.BodyStrong, new Point(tx, Th.S(16)), T.Text, TextFormatFlags.NoPrefix);
@@ -456,10 +455,9 @@ internal sealed class StepList : Owner
             var st = _states[i];
             Color fill = st switch { State.Done => T.Accent, State.Failed => T.Bad, State.Running => T.Pill, _ => T.Input };
             using (var b = new SolidBrush(fill)) g.FillEllipse(b, circle);
-            string glyph = st switch { State.Done => Th.GCheck, State.Failed => "\uE711", State.Skipped => "\uE738", _ => "" };
+            string glyph = st switch { State.Done => Th.GCheck, State.Failed => Th.GClose, State.Skipped => Th.GMinus, _ => "" };
             if (glyph.Length > 0)
-                TextRenderer.DrawText(g, glyph, Th.IconSmall, circle, st == State.Skipped ? T.Muted : (st == State.Done ? T.OnAccent : Color.White),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Retypo.Icons.Draw(g, glyph, circle, st == State.Skipped ? T.Muted : (st == State.Done ? T.OnAccent : Color.White), Th.S(16));
             else if (st == State.Running)
                 using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, Rectangle.Inflate(circle, -Th.S(8), -Th.S(8)));
             var color = st is State.Waiting or State.Skipped ? T.Muted : T.Text;

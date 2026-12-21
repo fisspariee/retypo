@@ -150,8 +150,8 @@ internal sealed class SettingsForm : Form
             bottom.Controls.Add(item);
             y += S(44);
         }
-        Link("\uE897", L.T("Справка"), () => OpenUrl("https://github.com/fisspariee/retypo#readme"));
-        if (_quit != null) Link("\uE7E8", L.T("Выйти из Retypo"), () => { Close(); _quit(); });
+        Link(Glyph.Help, L.T("Справка"), () => OpenUrl("https://github.com/fisspariee/retypo#readme"));
+        if (_quit != null) Link(Glyph.Power, L.T("Выйти из Retypo"), () => { Close(); _quit(); });
 
         side.Controls.Add(_navList);
         side.Controls.Add(bottom);
@@ -1341,8 +1341,7 @@ internal sealed class ProviderRow : Panel, IAutoHeight
         var model = string.IsNullOrWhiteSpace(Provider.Model) ? L.T("модель не указана") : Provider.Model;
         TextRenderer.DrawText(g, model, Theme.Caption, new Rectangle(x, S(37), textW, S(20)), Provider.Enabled ? _t.Muted : _t.Disabled, oneLine);
 
-        TextRenderer.DrawText(g, Expanded ? Glyph.Up : Glyph.Down, Theme.Icon12, new Rectangle(Width - S(40), 0, S(24), Height), _t.Muted,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        Icons.Draw(g, Expanded ? Glyph.Up : Glyph.Down, new Rectangle(Width - S(40), 0, S(24), Height), _t.Muted, S(16));
     }
 }
 
@@ -1429,8 +1428,7 @@ internal sealed class InfoCard : CardPanel, IAutoHeight
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        TextRenderer.DrawText(e.Graphics, Glyph.Info, Icon16, new Rectangle(S(18), 0, S(24), Height), _t.Accent,
-            TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+        Icons.Draw(e.Graphics, Glyph.Info, new Rectangle(S(18), 0, S(24), Height), _t.Accent, S(20));
         TextRenderer.DrawText(e.Graphics, _text, Caption, new Rectangle(S(54), 0, TextWidth(Width), Height), _t.Text, Wrap | TextFormatFlags.VerticalCenter);
     }
 }

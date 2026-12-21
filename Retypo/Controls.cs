@@ -183,12 +183,13 @@ internal sealed class FluentButton : FluentControl
             int tw = TextRenderer.MeasureText(Text, Body).Width;
             int total = S(16) + S(8) + tw;
             int x = (Width - total) / 2;
-            TextRenderer.DrawText(g, Icon, Icon12, new Rectangle(x, 0, S(16), Height), fg, flags | TextFormatFlags.HorizontalCenter);
+            Icons.Draw(g, Icon, new Rectangle(x, 0, S(16), Height), fg, S(16));
             TextRenderer.DrawText(g, Text, Body, new Rectangle(x + S(24), 0, tw + 2, Height), fg, flags);
         }
         else
         {
-            TextRenderer.DrawText(g, Icon ?? Text, Icon != null ? Icon12 : Body, r, fg, flags | TextFormatFlags.HorizontalCenter);
+            if (Icon != null) Icons.Draw(g, Icon, r, fg, S(16));
+            else TextRenderer.DrawText(g, Text, Body, r, fg, flags | TextFormatFlags.HorizontalCenter);
         }
     }
 }
@@ -370,8 +371,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
             var circle = new Rectangle(S(20), (Height - S(36)) / 2, S(36), S(36));
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var b = new SolidBrush(_t.Input)) g.FillEllipse(b, circle);
-            TextRenderer.DrawText(g, _icon, Icon12, circle, _t.Text,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
+            Icons.Draw(g, _icon, circle, _t.Text, S(18));
         }
 
         int tw = TextWidth(Width);
@@ -384,8 +384,7 @@ internal sealed class SettingCard : Panel, IAutoHeight
             TextRenderer.DrawText(g, _description, Caption, new Rectangle(TextLeft, y + titleSize.Height + S(2), tw, descH), _t.Muted, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
 
         if (Clickable)
-            TextRenderer.DrawText(g, Glyph.ChevronRight, Icon12, new Rectangle(Width - S(40), 0, S(24), Height), _t.Muted,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+            Icons.Draw(g, Glyph.ChevronRight, new Rectangle(Width - S(40), 0, S(24), Height), _t.Muted, S(16));
     }
 }
 
@@ -448,7 +447,7 @@ internal sealed class NavItem : FluentControl
             FillRounded(g, _selected ? T.NavSelected : T.NavHover, Color.Empty, new Rectangle(0, S(1), Width, Height - S(2)), S(12));
         var color = _selected ? T.Text : T.Muted;
         var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
-        TextRenderer.DrawText(g, Icon, Icon16, new Rectangle(S(14), 0, S(20), Height), color, flags | TextFormatFlags.HorizontalCenter);
+        Icons.Draw(g, Icon, new Rectangle(S(14), 0, S(20), Height), color, S(20));
         TextRenderer.DrawText(g, Text, Nav, new Rectangle(S(46), 0, Width - S(50), Height), color, flags);
     }
 }
@@ -615,7 +614,9 @@ internal sealed class ComboField : Panel
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
-        if (_box != null) _box.SetBounds(S(12), (Height - _box.PreferredHeight) / 2 + 1, Width - S(12) - S(36), _box.PreferredHeight);
+        // Same text position as a plain field (Framed: S(8) from the top of an S(36) field), so the two line up
+        // side by side and the text sits in the middle by eye, not one or two pixels low.
+        if (_box != null) _box.SetBounds(S(12), (Height - S(36)) / 2 + S(8), Width - S(12) - S(36), _box.PreferredHeight);
     }
 
     public int SelectedIndex
@@ -689,8 +690,7 @@ internal sealed class ComboField : Panel
         if (_box == null)
             TextRenderer.DrawText(g, Text, Body, new Rectangle(S(13), 0, Width - S(48), Height), _t.Text,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-        TextRenderer.DrawText(g, Glyph.Down, Icon12, new Rectangle(Width - S(36), 0, S(28), Height), _t.Muted,
-            TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+        Icons.Draw(g, Glyph.Down, new Rectangle(Width - S(36), 0, S(28), Height), _t.Muted, S(16));
         if (Focused && _box == null && ShowFocusCues)
             using (var pen = new Pen(_t.Text, 1.5f)) using (var p = Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), FieldRadius)) g.DrawPath(pen, p);
     }
@@ -722,7 +722,7 @@ internal sealed class FluentMenuRenderer : ToolStripProfessionalRenderer
     protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
     {
         var r = e.ImageRectangle;
-        TextRenderer.DrawText(e.Graphics, Glyph.Check, Icon12, r, _t.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        Icons.Draw(e.Graphics, Glyph.Check, r, _t.Text, S(16));
     }
 
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
@@ -814,6 +814,7 @@ internal sealed class ChipList : CardPanel, IAutoHeight
         _hover = -1;
         if (_focus >= _items.Count) _focus = _items.Count - 1;
         Visible = _items.Count > 0;
+        Arrange(Width, _boxes);
         Parent?.PerformLayout();
         Invalidate();
     }
@@ -837,6 +838,10 @@ internal sealed class ChipList : CardPanel, IAutoHeight
     }
 
     public int HeightFor(int width) => _items.Count == 0 ? 0 : Arrange(width, null);
+
+    /// <summary>The round × button: S(22) across, its right edge S(4) inside the chip, vertically centred.</summary>
+    private static Rectangle XBox(Rectangle chip) =>
+        new(chip.Right - S(4) - S(22), chip.Y + (chip.Height - S(22)) / 2, S(22), S(22));
 
     protected override void OnLayout(LayoutEventArgs levent) { base.OnLayout(levent); Arrange(Width, _boxes); }
 
@@ -920,14 +925,11 @@ internal sealed class ChipList : CardPanel, IAutoHeight
                     g.DrawPath(pen, path);
             var text = new Rectangle(chip.X + PadL, chip.Y, chip.Width - PadL - XW, chip.Height);
             TextRenderer.DrawText(g, _items[i], Body, text, _t.Text, OneLine | TextFormatFlags.NoPadding);
+            // × sits in the chip's right end: same gap to the edge as the text has on the left.
+            var xc = XBox(chip);
             if (hover && _hoverX)
-            {
-                var c = new Rectangle(x.X + (x.Width - S(20)) / 2 - S(2), x.Y + (x.Height - S(20)) / 2, S(20), S(20));
-                using var b = new SolidBrush(Blend(_t.Input, _t.Text, 0.16f));
-                g.FillEllipse(b, c);
-            }
-            TextRenderer.DrawText(g, "\uE711", Icon12, new Rectangle(x.X - S(4), x.Y, x.Width, x.Height), hover && _hoverX ? _t.Text : _t.Muted,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding); // × (Cancel)
+                using (var b = new SolidBrush(Blend(_t.Input, _t.Text, 0.16f))) g.FillEllipse(b, xc);
+            Icons.Draw(g, Glyph.Close, xc, hover && _hoverX ? _t.Text : _t.Muted, S(16));
         }
     }
 

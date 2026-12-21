@@ -86,8 +86,8 @@ internal sealed class StatCard : FluentControl
         {
             // Neutral: fewer fixes than yesterday is not bad news (fewer mistakes, or just less typing).
             var c = muted;
-            var arrow = Trend > 0 ? "\uE96D" : "\uE96E"; // trending up / down
-            TextRenderer.DrawText(g, arrow, Icon12, new Point(x - S(1), y + S(1)), c);
+            int lineH = TextRenderer.MeasureText("A", Caption).Height;
+            Icons.Draw(g, Trend > 0 ? Glyph.TrendUp : Glyph.TrendDown, new Rectangle(x - S(2), y, S(16), lineH), c, S(16));
             TextRenderer.DrawText(g, TrendText, Caption, new Point(x + S(16), y), c);
             x += S(20) + TextRenderer.MeasureText(TrendText, Caption).Width;
         }
@@ -302,7 +302,7 @@ internal sealed class RecentTable : DashCard
             switch (r.Result)
             {
                 case "fixed":
-                    TextRenderer.DrawText(g, Glyph.Check, Icon12, Cell(5), T.Muted, flags);
+                    { var cell = Cell(5); Icons.Draw(g, Glyph.Check, new Rectangle(cell.X - S(1), cell.Y, S(16), cell.Height), T.Muted, S(16)); }
                     break;
                 case "clean":
                     TextRenderer.DrawText(g, L.T("без ошибок"), Caption, Cell(5), T.Muted, flags);
