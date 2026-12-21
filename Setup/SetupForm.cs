@@ -291,7 +291,10 @@ internal sealed class SetupForm : Form
     internal void ShowDemo(int page, bool failed = false)
     {
         Demo = true;
-        _release = new ReleaseManifest { Version = new Version(2, 4, 0) };
+        // The installer's own version, so screenshots for the README never show an old number.
+        var av = typeof(SetupForm).Assembly.GetName().Version ?? new Version(0, 0, 0);
+        var demoVersion = new Version(av.Major, av.Minor, Math.Max(0, av.Build));
+        _release = new ReleaseManifest { Version = demoVersion };
         FillWelcomeIfAny();
         if (_accept != null) _accept.Checked = page > 1;
         if (IsProgressIndex(page))
@@ -299,7 +302,7 @@ internal sealed class SetupForm : Form
             Go(page);
             for (int i = 0; i < _stepList.Height / S(44); i++)
                 _stepList.Set(i, i < 2 ? StepList.State.Done : i == 2 ? StepList.State.Running : StepList.State.Waiting,
-                    i == 0 ? L.T("версия 2.4.0, подпись разработчика верна") : i == 1 ? L.T("уже установлен") : i == 2 ? L.T("2,6 МБ из 4,1 МБ") : null);
+                    i == 0 ? L.F("версия {0}, подпись разработчика верна", demoVersion.ToString(3)) : i == 1 ? L.T("уже установлен") : i == 2 ? L.T("2,6 МБ из 4,1 МБ") : null);
             if (_mode == Mode.Install) _stepList.Set(1, StepList.State.Skipped, L.T("уже установлен"));
             _bar.Value = 62;
             _busy = true;
@@ -313,7 +316,7 @@ internal sealed class SetupForm : Form
                 ? L.T("Установка не завершена: нет связи с сервером.\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.")
                 : _mode == Mode.Uninstall
                     ? L.T("Retypo удалён с этого компьютера. Ваши настройки остались в ") + Sys.UserDataDir + L.T(" — при повторной установке всё вернётся.\r\n\r\nСпасибо, что пользовались!")
-                    : L.F("Retypo {0} установлен в {1}.\r\n\r\n", "2.5", _o.Dir) + L.T("Значок появится в трее возле часов. Нажмите Ctrl+Alt+F в любом поле: Retypo исправит весь текст, выделять ничего не нужно. ") +
+                    : L.F("Retypo {0} установлен в {1}.\r\n\r\n", demoVersion.ToString(3), _o.Dir) + L.T("Значок появится в трее возле часов. Нажмите Ctrl+Alt+F в любом поле: Retypo исправит весь текст, выделять ничего не нужно. ") +
                       L.T("При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.");
             ShowDone();
             return;

@@ -104,19 +104,10 @@ internal sealed class Th
     public void PaintInk(Graphics g, Rectangle r, int radius)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
+        // Flat, like the app's cards since 2.5.13: no diagonal bands.
         using (var path = Rounded(r, radius))
-        {
-            using (var b = new SolidBrush(Ink)) g.FillPath(b, path);
-            var clip = g.Clip;
-            g.SetClip(path, CombineMode.Intersect);
-            using (var b = new SolidBrush(Dark ? Color.FromArgb(18, 0, 0, 0) : Color.FromArgb(14, 255, 255, 255)))
-            {
-                float w = r.Width;
-                g.FillPolygon(b, new[] { new PointF(r.X + w * 0.35f, r.Y), new PointF(r.X + w * 0.75f, r.Y), new PointF(r.X + w * 0.45f, r.Bottom), new PointF(r.X + w * 0.05f, r.Bottom) });
-                g.FillPolygon(b, new[] { new PointF(r.X + w * 0.85f, r.Y), new PointF(r.X + w * 1.1f, r.Y), new PointF(r.X + w * 0.8f, r.Bottom), new PointF(r.X + w * 0.55f, r.Bottom) });
-            }
-            g.Clip = clip;
-        }
+        using (var b = new SolidBrush(Ink))
+            g.FillPath(b, path);
     }
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
