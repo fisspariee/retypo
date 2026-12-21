@@ -16,22 +16,19 @@
 Статус	Статус	Status
 сегодня, 	сьогодні, 	today, 
 вчера, 	учора, 	yesterday, 
-Пока пусто. Выделите текст в любой программе и нажмите горячую клавишу.	Поки порожньо. Виділіть текст у будь-якій програмі й натисніть гарячу клавішу.	Nothing yet. Select text in any app and press the hotkey.
 только раскладка	лише розкладка	layout only
 {0:0.0} с	{0:0.0} с	{0:0.0} s
 {0} мс	{0} мс	{0} ms
 Готово	Готово	Done
-Без ошибок	Без помилок	No mistakes
 Ошибка	Помилка	Error
 Ошибка: 	Помилка: 	Error: 
 В полях для паролей Retypo не работает	У полях для паролів Retypo не працює	Retypo doesn't work in password fields
-Слишком много текста ({0} символов). Выделите нужный кусок и нажмите ещё раз	Забагато тексту ({0} символів). Виділіть потрібний шматок і натисніть ще раз	Too much text ({0} characters). Select the part you need and press again
+Слишком много текста ({0}). Выделите нужный кусок и нажмите ещё раз	Забагато тексту ({0}). Виділіть потрібний шматок і натисніть ще раз	Too much text ({0}). Select the part you need and press again
 Нечего исправлять: текст не выделен	Нічого виправляти: текст не виділено	Nothing to fix: no text selected
 только раскладка, нет ключа нейросети	лише розкладка, немає ключа нейромережі	layout only, no AI key
 Не исправлено: 	Не виправлено: 	Not fixed: 
 Вы переключили окно, поэтому текст не тронут	Ви перемкнули вікно, тому текст не змінено	You switched windows, so the text was left alone
 Ошибок нет ✓	Помилок немає ✓	No mistakes ✓
-только	лише	layout only
 Исправлено ✓ ({0})	Виправлено ✓ ({0})	Fixed ✓ ({0})
 Нечего возвращать	Нічого повертати	Nothing to undo
 Вернуть можно только в том же окне и в течение 5 минут	Повернути можна лише в тому самому вікні й протягом 5 хвилин	Undo works only in the same window within 5 minutes
@@ -45,9 +42,6 @@ Retypo — настройки	Retypo — налаштування	Retypo — set
 Проверка	Перевірка	Try it
 О программе	Про програму	About
 Не удалось сохранить настройки: 	Не вдалося зберегти налаштування: 	Couldn't save the settings: 
-Проверьте Retypo	Перевірте Retypo	Try Retypo
-Вставьте текст с ошибками и посмотрите результат	Вставте текст із помилками й подивіться результат	Paste text with mistakes and see the result
-Попробовать	Спробувати	Try it
 Справка	Довідка	Help
 Выйти из Retypo	Вийти з Retypo	Quit Retypo
 Горячие клавиши	Гарячі клавіші	Hotkeys
@@ -64,10 +58,10 @@ ghbdtn → привет, руддщ → hello. Работает без инте�
 Опечатки и пунктуация	Помилки й пунктуація	Typos and punctuation
 Запятые, точки, опечатки — через нейросеть	Коми, крапки, помилки — через нейромережу	Commas, periods, typos — through an AI service
 По правилам	За правилами	By the rules
-Как я написал	Як я написав	As I typed
+Как написано	Як написано	As typed
 Всё строчными	Усе малими	All lowercase
 Заглавные буквы	Великі літери	Capital letters
-По правилам — «Привет, как дела?». Как я написал — регистр не трогается. Или всё строчными	За правилами — «Привіт, як справи?». Як я написав — регістр не змінюється. Або все малими	By the rules — “Hi, how are you?”. As I typed — case isn't touched. Or all lowercase
+По правилам — «Привет, как дела?». Как написано — регистр не трогается. Или всё строчными	За правилами — «Привіт, як справи?». Як написано — регістр не змінюється. Або все малими	By the rules — “Hi, how are you?”. As typed — case isn't touched. Or all lowercase
 Русский	Русский	Русский
 Українська	Українська	Українська
 Языки	Мови	Languages
@@ -81,25 +75,22 @@ ghbdtn → привет, руддщ → hello. Работает без инте�
 Восстанавливать буфер обмена	Відновлювати буфер обміну	Restore the clipboard
 После вставки вернуть то, что было скопировано раньше	Після вставлення повернути те, що було скопійовано раніше	After pasting, put back what was copied before
 Уведомление «Исправлено»	Сповіщення «Виправлено»	“Fixed” notification
-Ошибки показываются всегда	Помилки показуються завжди	Errors are always shown
 Запускать вместе с Windows	Запускати разом із Windows	Start with Windows
 {0} сек	{0} с	{0} s
 Сколько ждать нейросеть	Скільки чекати нейромережу	How long to wait for the AI
 Потом пробуется следующая из списка	Потім пробується наступна зі списку	Then the next one in the list is tried
 Исправлено сегодня	Виправлено сьогодні	Fixed today
-чем вчера	ніж учора	than yesterday
-первые за два дня	перші за два дні	first in two days
+на {0}% больше, чем вчера	на {0}% більше, ніж учора	{0}% more than yesterday
+на {0}% меньше, чем вчера	на {0}% менше, ніж учора	{0}% fewer than yesterday
+столько же, сколько вчера	стільки ж, скільки вчора	same as yesterday
+вчера — ни одного	учора — жодного	none yesterday
 пока ни одного	поки жодного	none yet
 За всё время	За весь час	All time
-{0} символов	{0} символів	{0} characters
-Среднее время	Середній час	Average time
-по последним 50	за останніми 50	over the last 50
-из последних 100	з останніх 100	of the last 100
+{0:N0} символ|{0:N0} символа|{0:N0} символов	{0:N0} символ|{0:N0} символи|{0:N0} символів	{0:N0} character|{0:N0} characters
 Исправления	Виправлення	Fixes
 7 дней	7 днів	7 days
 30 дней	30 днів	30 days
 Исправить	Виправити	Fix
-Главная нейросеть	Головна нейромережа	Main AI service
 пока нет данных	поки немає даних	no data yet
 Google Gemini — бесплатно	Google Gemini — безкоштовно	Google Gemini — free
 Groq — бесплатно, очень быстро	Groq — безкоштовно, дуже швидко	Groq — free, very fast
@@ -138,12 +129,8 @@ API-ключ	API-ключ	API key
 Выберите из запущенных или впишите имя, например game.exe	Виберіть із запущених або впишіть ім'я, наприклад game.exe	Pick a running app or type its name, e.g. game.exe
 Сейчас исключены	Зараз виключені	Excluded now
 Убрать из исключений	Прибрати з винятків	Remove from exclusions
-Напишите что-нибудь с ошибками и нажмите «Исправить». Используются текущие настройки.	Напишіть щось із помилками й натисніть «Виправити». Використовуються поточні налаштування.	Type something with mistakes and press “Fix”. The current settings are used.
 Текст с ошибками	Текст із помилками	Text with mistakes
-Результат	Результат	Result
 Исправляю…	Виправляю…	Fixing…
-только раскладка — нет ключа нейросети	лише розкладка — немає ключа нейромережі	layout only — no AI key
-✓  {0} · {1:0.0} с	✓  {0} · {1:0.0} с	✓  {0} · {1:0.0} s
 Обновления	Оновлення	Updates
 Автоматически	Автоматично	Automatically
 Спрашивать	Питати	Ask
@@ -201,7 +188,6 @@ config.json, статистика и журнал retypo.log (без вашег�
 Retypo обновлён до версии {0} ✓	Retypo оновлено до версії {0} ✓	Retypo updated to version {0} ✓
 Нужен бесплатный ключ нейросети — открываю настройки. Раскладка уже исправляется.	Потрібен безкоштовний ключ нейромережі — відкриваю налаштування. Розкладка вже виправляється.	A free AI key is needed — opening the settings. The layout is already being fixed.
 Работаю. Раскладка исправляется при наборе, {0} исправит весь текст	Працюю. Розкладка виправляється під час набору, {0} виправить весь текст	Running. The layout is fixed as you type, {0} fixes the whole text
-Работаю. Выделите текст и нажмите {0}	Працюю. Виділіть текст і натисніть {0}	Running. Select text and press {0}
 Доступна новая версия Retypo {0}. Нажмите, чтобы обновить	Доступна нова версія Retypo {0}. Натисніть, щоб оновити	New Retypo version {0} is available. Click to update
 Обновление {0} скачано. Нажмите, чтобы установить	Оновлення {0} завантажено. Натисніть, щоб встановити	Update {0} is downloaded. Click to install
 Обновление не установлено: 	Оновлення не встановлено: 	Update not installed: 
@@ -248,7 +234,6 @@ RetypoSetup.exe запущен не из папки Retypo	RetypoSetup.exe за�
 версия {0} не новее установленной {1}	версія {0} не новіша за встановлену {1}	version {0} isn't newer than the installed {1}
 нет скачанного Retypo.exe	немає завантаженого Retypo.exe	no downloaded Retypo.exe
 оставлены в 	залишені в 	kept in 
-Установка	Встановлення	Installation
 отменено	скасовано	cancelled
 релиз не найден на GitHub	реліз не знайдено на GitHub	release not found on GitHub
 нет связи с сервером	немає зв'язку із сервером	can't reach the server
@@ -268,12 +253,8 @@ RetypoSetup.exe запущен не из папки Retypo	RetypoSetup.exe за�
 Далее	Далі	Next
 Назад	Назад	Back
 Отмена	Скасувати	Cancel
-Подтверждение	Підтвердження	Confirm
 Удаление	Видалення	Removal
 Обновление	Оновлення	Update
-Приветствие	Вітання	Welcome
-Соглашение	Угода	Agreement
-Папка	Тека	Folder
 Параметры	Параметри	Options
 Удаление Retypo	Видалення Retypo	Uninstall Retypo
 Обновление Retypo	Оновлення Retypo	Updating Retypo
@@ -300,7 +281,6 @@ Retypo удалён	Retypo видалено	Retypo removed
 Установка не завершена: нет связи с сервером.\r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.	Встановлення не завершено: немає зв'язку із сервером.\r\n\r\nНічого важливого не змінено. Можна спробувати ще раз. Подробиці — у журналі встановлення.	Installation not finished: can't reach the server.\r\n\r\nNothing important was changed. You can try again. Details are in the setup log.
 Retypo удалён с этого компьютера. Ваши настройки остались в 	Retypo видалено з цього комп'ютера. Ваші налаштування залишилися в 	Retypo was removed from this PC. Your settings stayed in 
  — при повторной установке всё вернётся.\r\n\r\nСпасибо, что пользовались!	 — під час повторного встановлення все повернеться.\r\n\r\nДякуємо, що користувалися!	 — everything comes back if you install again.\r\n\r\nThanks for using it!
-Retypo 2.4.0 установлен в {0}.\r\n\r\nЗначок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. 	Retypo 2.4.0 встановлено в {0}.\r\n\r\nЗначок з'явиться в треї біля годинника. Виділіть текст (або просто допишіть рядок) і натисніть Ctrl+Alt+F. 	Retypo 2.4.0 is installed in {0}.\r\n\r\nIts icon appears in the tray next to the clock. Select text (or just finish a line) and press Ctrl+Alt+F. 
 При первом запуске Retypo сам откроет настройки, чтобы вы добавили бесплатный ключ нейросети.	Під час першого запуску Retypo сам відкриє налаштування, щоб ви додали безкоштовний ключ нейромережі.	On first start Retypo opens its settings so you can add a free AI key.
 Установщик	Інсталятор	Setup
 Установщик {0}	Інсталятор {0}	Setup {0}
@@ -337,7 +317,6 @@ Retypo тихо сидит в трее и ждёт горячую клавишу
 Retypo не будет обращаться к GitHub. Проверить можно вручную в настройках.	Retypo не звертатиметься до GitHub. Перевірити можна вручну в налаштуваннях.	Retypo won't contact GitHub. You can check by hand in the settings.
 Retypo покажет уведомление о новой версии, а вы решите, когда обновиться.	Retypo покаже сповіщення про нову версію, а ви вирішите, коли оновитися.	Retypo shows a notification about a new version and you decide when to update.
 Retypo {0} установлен в {1}.\r\n\r\n	Retypo {0} встановлено в {1}.\r\n\r\n	Retypo {0} is installed in {1}.\r\n\r\n
-Значок появится в трее возле часов. Выделите текст (или просто допишите строку) и нажмите Ctrl+Alt+F. 	Значок з'явиться в треї біля годинника. Виділіть текст (або просто допишіть рядок) і натисніть Ctrl+Alt+F. 	Its icon appears in the tray next to the clock. Select text (or just finish a line) and press Ctrl+Alt+F. 
 Установка отменена.	Встановлення скасовано.	Installation cancelled.
 Установка не завершена: 	Встановлення не завершено: 	Installation not finished: 
 \r\n\r\nНичего важного не изменено. Можно попробовать ещё раз. Подробности — в журнале установки.	\r\n\r\nНічого важливого не змінено. Можна спробувати ще раз. Подробиці — у журналі встановлення.	\r\n\r\nNothing important was changed. You can try again. Details are in the setup log.
@@ -372,12 +351,9 @@ Retypo обновлён до версии {0} и снова работает в 
 : контрольная сумма не совпадает	: контрольна сума не збігається	: checksum doesn't match
 Как в Windows	Як у Windows	Like Windows
 Язык интерфейса	Мова інтерфейсу	Interface language
-OpenRouter: любая бесплатная	OpenRouter: будь-яка безкоштовна	OpenRouter: any free model
-Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4 (backup)
 При наборе	Під час набору	While typing
 слов в нужной раскладке	слів у потрібній розкладці	words put in the right layout
 Нейросетью	Нейромережею	By AI
-исправлений по горячей клавише	виправлень гарячою клавішею	fixes with the hotkey
 Исправление при наборе	Виправлення під час набору	Fix while typing
 слово, ник, термин	слово, нік, термін	word, nickname, term
 Не переключать эти слова	Не перемикати ці слова	Don't switch these words
@@ -413,3 +389,11 @@ Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4
 {0}: {1} сл.	{0}: {1} сл.	{0}: {1} words
 нейросеть не подключена — нет ключа	нейромережу не під'єднано — немає ключа	no AI service connected — no key
 Без него об успехе скажет зелёная точка на значке в трее. Ошибки показываются всегда	Без нього про успіх скаже зелена крапка на значку в треї. Помилки показуються завжди	Without it, a green dot on the tray icon tells you it worked. Errors are always shown
+# Looked up by value, not as literals in code: installer step names and provider names from config.json
+Установка	Встановлення	Installation
+Подтверждение	Підтвердження	Confirm
+Приветствие	Вітання	Welcome
+Соглашение	Угода	Agreement
+Папка	Тека	Folder
+OpenRouter: любая бесплатная	OpenRouter: будь-яка безкоштовна	OpenRouter: any free model
+Gemini Gemma 4 (запасная)	Gemini Gemma 4 (запасна)	Gemini Gemma 4 (backup)

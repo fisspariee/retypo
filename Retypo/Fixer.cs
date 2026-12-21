@@ -141,7 +141,7 @@ internal sealed class Fixer
             {
                 Native.SendChord(Native.VK_RIGHT); // a whole document got selected: drop the selection
                 ClipboardHelper.Restore(saved);
-                _notify(L.F("Слишком много текста ({0} символов). Выделите нужный кусок и нажмите ещё раз", text.Length), false);
+                _notify(L.F("Слишком много текста ({0}). Выделите нужный кусок и нажмите ещё раз", L.P(text.Length, "{0:N0} символ|{0:N0} символа|{0:N0} символов")), false);
                 return;
             }
         }

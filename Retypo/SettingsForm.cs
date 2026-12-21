@@ -305,11 +305,11 @@ internal sealed class SettingsForm : Form
             Toggle(_cfg.UseAi, v => _cfg.UseAi = v));
 
         var casing = new ComboField(_t, false, S(220));
-        var casingModes = new[] { (Casing.Auto, L.T("По правилам")), (Casing.Keep, L.T("Как я написал")), (Casing.Lower, L.T("Всё строчными")) };
+        var casingModes = new[] { (Casing.Auto, L.T("По правилам")), (Casing.Keep, L.T("Как написано")), (Casing.Lower, L.T("Всё строчными")) };
         foreach (var (_, label) in casingModes) casing.Items.Add(label);
         casing.SelectedIndex = Math.Max(0, Array.FindIndex(casingModes, m => m.Item1 == Casing.Normalize(_cfg.Capitalization)));
         casing.SelectedIndexChanged += (_, _) => { _cfg.Capitalization = casingModes[casing.SelectedIndex].Item1; Changed(); };
-        var caps = Card(Glyph.Font, L.T("Заглавные буквы"), L.T("По правилам — «Привет, как дела?». Как я написал — регистр не трогается. Или всё строчными"),
+        var caps = Card(Glyph.Font, L.T("Заглавные буквы"), L.T("По правилам — «Привет, как дела?». Как написано — регистр не трогается. Или всё строчными"),
             casing);
 
         var langs = Row(LangChip(L.T("Русский"), "ru"), LangChip(L.T("Українська"), "uk"), LangChip("English", "en"));
@@ -379,15 +379,19 @@ internal sealed class SettingsForm : Form
         var now = DateTime.Now.Date;
         int today = _stats.OnDay(now), yesterday = _stats.OnDay(now.AddDays(-1));
 
-        var cToday = new StatCard(_t, L.T("Исправлено сегодня"), today.ToString(), L.T("чем вчера"), featured: true);
+        var cToday = new StatCard(_t, L.T("Исправлено сегодня"), today.ToString("N0", Ru), "", featured: true);
         if (yesterday > 0)
         {
-            double diff = (today - yesterday) / (double)yesterday;
-            cToday.Trend = diff >= 0 ? 1 : -1;
-            cToday.TrendText = $"{Math.Abs(diff) * 100:0}%";
+            int pct = (int)Math.Round(Math.Abs(today - yesterday) * 100.0 / yesterday);
+            if (pct == 0) cToday.Note = L.T("столько же, сколько вчера");
+            else
+            {
+                cToday.Trend = today > yesterday ? 1 : -1;
+                cToday.Note = today > yesterday ? L.F("на {0}% больше, чем вчера", pct) : L.F("на {0}% меньше, чем вчера", pct);
+            }
         }
-        else cToday.Note = today > 0 ? L.T("первые за два дня") : L.T("пока ни одного");
-        var cTotal = new StatCard(_t, L.T("За всё время"), _stats.Total.ToString("N0", Ru), L.F("{0} символов", _stats.TotalChars.ToString("N0", Ru)));
+        else cToday.Note = today > 0 ? L.T("вчера — ни одного") : L.T("пока ни одного");
+        var cTotal = new StatCard(_t, L.T("За всё время"), _stats.Total.ToString("N0", Ru), L.P(_stats.TotalChars, "{0:N0} символ|{0:N0} символа|{0:N0} символов"));
         var cAvg = new StatCard(_t, L.T("При наборе"), _stats.LiveWords.ToString("N0", Ru), L.T("слов в нужной раскладке"));
         int ai = _stats.ByProvider.Where(kv => kv.Key != "local").Sum(kv => kv.Value);
         var cOk = new StatCard(_t, L.T("Нейросетью"), ai.ToString("N0", Ru), L.T("по горячей клавише"));
@@ -428,7 +432,8 @@ internal sealed class SettingsForm : Form
         var donut = new Donut(_t);
         var top = _stats.ByProvider.Where(kv => kv.Key != "local").OrderByDescending(kv => kv.Value).FirstOrDefault();
         int sum = _stats.ByProvider.Values.Sum();
-        donut.Value = sum > 0 && top.Key != null ? top.Value / (double)sum : 0;
+        // No AI fixes yet: the share goes to the layout fix ("только раскладка"), not 0%.
+        donut.Value = sum == 0 ? 0 : (top.Key != null ? top.Value : _stats.ByProvider.GetValueOrDefault("local")) / (double)sum;
         side.Controls.Add(donut);
         side.Paint += (_, e) =>
         {
@@ -436,17 +441,18 @@ internal sealed class SettingsForm : Form
             g.SmoothingMode = SmoothingMode.AntiAlias;
             // Both shortcuts the same size: "undo" is the one you need in a hurry.
             TextRenderer.DrawText(g, L.T("Исправить"), Caption, new Point(S(22), S(58)), _t.Muted);
-            KeyCaps.Draw(g, _t, _cfg.HotkeyFix, S(22), S(78), S(40), big: true);
+            KeyCaps.Draw(g, _t, _cfg.HotkeyFix, S(22), S(78), S(40), side.Width - S(44));
             TextRenderer.DrawText(g, L.T("Вернуть как было"), Caption, new Point(S(22), S(134)), _t.Muted);
-            KeyCaps.Draw(g, _t, _cfg.HotkeyUndo, S(22), S(154), S(40), big: true);
+            KeyCaps.Draw(g, _t, _cfg.HotkeyUndo, S(22), S(154), S(40), side.Width - S(44));
 
             var inner = new Rectangle(S(12), side.Height - S(104), side.Width - S(24), S(92));
             FillRounded(g, _t.Card, _t.Input, inner, S(14));
-            TextRenderer.DrawText(g, L.T("Чаще всех исправляет"), BodyStrong, new Point(inner.X + S(18), inner.Y + S(16)), _t.Text);
+            TextRenderer.DrawText(g, L.T("Чаще всех исправляет"), BodyStrong, new Rectangle(inner.X + S(18), inner.Y + S(16), inner.Width - S(110), S(22)), _t.Text,
+                TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
             var name = top.Key ?? (sum > 0 ? L.T("только раскладка") : L.T("пока нет данных"));
             TextRenderer.DrawText(g, name, Body, new Rectangle(inner.X + S(18), inner.Y + S(40), inner.Width - S(110), S(22)), _t.Text,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-            if (top.Key != null)
+            if (sum > 0)
                 TextRenderer.DrawText(g, L.T("доля всех исправлений"), Caption, new Rectangle(inner.X + S(18), inner.Y + S(62), inner.Width - S(110), S(20)), _t.Muted,
                     TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         };
@@ -486,7 +492,8 @@ internal sealed class SettingsForm : Form
     }
 
     // ================================================================ Providers
-    private static readonly (string label, ProviderConfig p)[] Presets =
+    // A property, not a cached field: the labels follow a language change made in this window.
+    private static (string label, ProviderConfig p)[] Presets => new[]
     {
         (L.T("Google Gemini — бесплатно"), new ProviderConfig { Name = "Gemini Flash-Lite",
             BaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/", Model = "gemini-3.1-flash-lite" }),
@@ -520,17 +527,10 @@ internal sealed class SettingsForm : Form
     {
         var p = Page(L.T("Нейросети"));
         _provPage = p;
-        var info = new CardPanel(_t) { Fill = _t.Input, Height = S(64), Margin = new Padding(0, 0, 0, S(10)) };
-        info.Paint += (_, e) =>
-        {
-            TextRenderer.DrawText(e.Graphics, Glyph.Info, Icon16, new Rectangle(S(18), 0, S(24), info.Height), _t.Accent,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
-            TextRenderer.DrawText(e.Graphics,
-                L.T("Нейросети пробуются сверху вниз: если первая не ответила или упёрлась в лимит, берётся следующая. ") +
-                L.T("Нажмите на строку, чтобы изменить ключ или модель. Ключи хранятся только у вас в config.json."),
-                Caption, new Rectangle(S(54), S(12), info.Width - S(72), info.Height - S(20)), _t.Text, TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter);
-        };
-        p.Controls.Add(info);
+        p.Controls.Add(new InfoCard(_t,
+            L.T("Нейросети пробуются сверху вниз: если первая не ответила или упёрлась в лимит, берётся следующая. ") +
+            L.T("Нажмите на строку, чтобы изменить ключ или модель. Ключи хранятся только у вас в config.json."))
+        { Margin = new Padding(0, 0, 0, S(10)) });
 
         _providerStartIndex = p.Controls.Count;
         _editor = BuildEditor();
@@ -661,12 +661,17 @@ internal sealed class SettingsForm : Form
         del.Click += (_, _) => RemoveProvider();
         var more = new FluentButton(_t, L.T("Дополнительно"), false, Glyph.Down);
 
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0, S(6), 0, 0) };
-        foreach (var b in new Control[] { test, _eKeyLink, _eEye, more, up, down, del })
+        // Move up / down / delete stay together: in a narrow window they wrap to a second line as a group
+        // instead of being pushed past the edge (delete must always be reachable).
+        var order = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(S(16), 0, 0, 0) };
+        foreach (var b in new Control[] { up, down, del }) { b.Margin = new Padding(0, 0, S(8), 0); order.Controls.Add(b); }
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, BackColor = Color.Transparent, Margin = new Padding(0, S(6), 0, 0) };
+        foreach (var b in new Control[] { test, _eKeyLink, _eEye, more })
         {
-            b.Margin = new Padding(b == up ? S(24) : 0, 0, S(8), 0);
+            b.Margin = new Padding(0, 0, S(8), S(8));
             buttons.Controls.Add(b);
         }
+        buttons.Controls.Add(order);
         grid.Controls.Add(buttons, 0, 3);
         grid.SetColumnSpan(buttons, 2);
 
@@ -676,15 +681,34 @@ internal sealed class SettingsForm : Form
         for (int r = 0; r < 5; r++) grid.RowStyles.Add(new RowStyle(SizeType.Absolute, r < 2 ? S(66) : r == 2 ? 0 : r == 3 ? S(46) : S(30)));
         ed.Controls.Add(grid);
         int baseHeight = S(66) * 2 + S(46) + S(30) + ed.Padding.Vertical + S(4);
+        bool extraShown = false, wrapped = false;
+        void Fit()
+        {
+            // One line of buttons if they fit in the editor's width, two if not.
+            // Measured with the one-line gap before the group, so the answer doesn't flip once the gap goes away.
+            static int W(Control c) => c.Width + c.Margin.Horizontal;
+            int need = new Control[] { test, _eKeyLink, _eEye, more, up, down, del }.Sum(W) + S(16) + S(8);
+            int avail = ed.Width - ed.Padding.Horizontal;
+            bool wrap = avail > 0 && need > avail;
+            int rowH = wrap ? S(92) : S(46);
+            order.Margin = new Padding(wrap ? 0 : S(16), 0, 0, 0);
+            if (wrap == wrapped && grid.RowStyles[3].Height == rowH && ed.Height == baseHeight + (extraShown ? S(66) : 0) + (wrap ? S(46) : 0)) return;
+            wrapped = wrap;
+            grid.RowStyles[3].Height = rowH;
+            ed.Height = baseHeight + (extraShown ? S(66) : 0) + (wrap ? S(46) : 0);
+            _provPage?.PerformLayout();
+        }
         ed.Height = baseHeight;
         ed.AttachToPrevious = true;
+        ed.Resize += (_, _) => Fit();
         _showExtra = show =>
         {
+            extraShown = show;
             extraField.Visible = show;
             grid.RowStyles[2].Height = show ? S(66) : 0;
             more.Icon = show ? Glyph.Up : Glyph.Down;
             more.Invalidate();
-            ed.Height = baseHeight + (show ? S(66) : 0);
+            ed.Height = baseHeight + (show ? S(66) : 0) + (wrapped ? S(46) : 0);
             _provPage?.PerformLayout();
         };
         more.Click += (_, _) => _showExtra(!extraField.Visible);
@@ -1314,12 +1338,6 @@ internal sealed class ProviderRow : Panel, IAutoHeight
         TextRenderer.DrawText(g, letter, letter.Length > 1 ? AvatarFontSmall : AvatarFont, av, Provider.Enabled ? _t.InkText : _t.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 
-        int x = S(84);
-        var name = string.IsNullOrWhiteSpace(Provider.Name) ? L.T("(без названия)") : L.T(Provider.Name); // preset names are translated
-        TextRenderer.DrawText(g, name, Theme.Body, new Point(x, S(14)), Provider.Enabled ? _t.Text : _t.Disabled);
-        var model = string.IsNullOrWhiteSpace(Provider.Model) ? L.T("модель не указана") : Provider.Model;
-        TextRenderer.DrawText(g, model, Theme.Caption, new Point(x, S(37)), Provider.Enabled ? _t.Muted : _t.Disabled);
-
         // Loud only where something needs you: no key or a failed test. "Key present" stays quiet.
         var under = _hover ? _t.CardHover : _t.Card;
         string chip; Color fill, fg;
@@ -1332,6 +1350,14 @@ internal sealed class ProviderRow : Panel, IAutoHeight
         var chipRect = new Rectangle(_toggle.Left - Math.Max(S(84), chipSize.Width + S(24)) - S(28), (Height - S(26)) / 2, Math.Max(S(84), chipSize.Width + S(24)), S(26));
         FillRounded(g, fill, Color.Empty, chipRect, S(13));
         TextRenderer.DrawText(g, chip, Theme.Caption, chipRect, fg, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+
+        // Name and model stop before the chip: a long name gets "…" instead of running under it.
+        int x = S(84), textW = Math.Max(S(40), chipRect.Left - S(14) - x);
+        const TextFormatFlags oneLine = TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+        var name = string.IsNullOrWhiteSpace(Provider.Name) ? L.T("(без названия)") : L.T(Provider.Name); // preset names are translated
+        TextRenderer.DrawText(g, name, Theme.Body, new Rectangle(x, S(14), textW, S(22)), Provider.Enabled ? _t.Text : _t.Disabled, oneLine);
+        var model = string.IsNullOrWhiteSpace(Provider.Model) ? L.T("модель не указана") : Provider.Model;
+        TextRenderer.DrawText(g, model, Theme.Caption, new Rectangle(x, S(37), textW, S(20)), Provider.Enabled ? _t.Muted : _t.Disabled, oneLine);
 
         TextRenderer.DrawText(g, Expanded ? Glyph.Up : Glyph.Down, Theme.Icon12, new Rectangle(Width - S(40), 0, S(24), Height), _t.Muted,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
@@ -1395,5 +1421,34 @@ internal sealed class StatusPill : FluentControl
         using (var b = new SolidBrush(On ? T.OnText : T.Muted)) g.FillEllipse(b, cx - d / 2, track.Top + (th - d) / 2, d, d);
         if (Focused && ShowFocusCues)
             using (var pen = new Pen(T.Text, 1.5f)) using (var p = Theme.Rounded(new RectangleF(1.5f, 1.5f, Width - 3, Height - 3), Height / 2 - 1)) g.DrawPath(pen, p);
+    }
+}
+
+/// <summary>Grey note with an info icon whose height follows its text, so nothing is cut off in a narrow window.</summary>
+internal sealed class InfoCard : CardPanel, IAutoHeight
+{
+    private readonly Theme _t;
+    private readonly string _text;
+    private const TextFormatFlags Wrap = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+
+    public InfoCard(Theme t, string text) : base(t)
+    {
+        _t = t;
+        _text = text;
+        Fill = t.Input;
+        Height = S(64);
+    }
+
+    private int TextWidth(int width) => Math.Max(S(100), width - S(72));
+
+    public int HeightFor(int width) =>
+        Math.Max(S(64), TextRenderer.MeasureText(_text, Caption, new Size(TextWidth(width), int.MaxValue), Wrap).Height + S(26));
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        TextRenderer.DrawText(e.Graphics, Glyph.Info, Icon16, new Rectangle(S(18), 0, S(24), Height), _t.Accent,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+        TextRenderer.DrawText(e.Graphics, _text, Caption, new Rectangle(S(54), 0, TextWidth(Width), Height), _t.Text, Wrap | TextFormatFlags.VerticalCenter);
     }
 }

@@ -78,7 +78,8 @@ internal sealed class StatCard : FluentControl
         else { FillRounded(g, T.Card, Color.Empty, r, CardRadius); text = T.Text; muted = T.Muted; }
 
         int x = S(20);
-        TextRenderer.DrawText(g, Label, Body, new Point(x, S(18)), Featured ? text : muted);
+        TextRenderer.DrawText(g, Label, Body, new Rectangle(x, S(18), Width - x - S(12), S(22)), Featured ? text : muted,
+            TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         TextRenderer.DrawText(g, Value, Number, new Point(x - S(2), S(42)), text);
         int y = S(84);
         if (Trend != 0)
@@ -253,7 +254,8 @@ internal sealed class RecentTable : DashCard
         Invalidate();
     }
 
-    private static readonly (string title, float x)[] Columns =
+    // A property, not a cached field: the language can change while the app runs.
+    private static (string title, float x)[] Columns => new[]
     {
         (L.T("Когда"), 0f), (L.T("Программа"), 0.2f), (L.T("Нейросеть"), 0.43f), (L.T("Символов"), 0.66f), (L.T("Время"), 0.77f), (L.T("Статус"), 0.88f),
     };
@@ -321,14 +323,35 @@ internal sealed class RecentTable : DashCard
 /// <summary>Draws key caps like  [Ctrl] + [Alt] + [F].</summary>
 internal static class KeyCaps
 {
-    public static int Draw(Graphics g, Theme t, string hotkey, int x, int y, int h, bool big)
+    /// <summary>
+    /// Draws the shortcut as key caps within <paramref name="maxWidth"/>: big caps if they fit, smaller ones if not,
+    /// and plain text with "…" as the last resort (a long shortcut in a narrow window).
+    /// </summary>
+    public static int Draw(Graphics g, Theme t, string hotkey, int x, int y, int h, int maxWidth)
+    {
+        var pretty = Hotkey.Pretty(hotkey);
+        var parts = pretty.Split('+');
+        foreach (var big in new[] { true, false })
+        {
+            int kh = big ? h : h - S(8);
+            if (TotalWidth(parts, big, kh) <= maxWidth) return Caps(g, t, parts, x, y + (h - kh) / 2, kh, big);
+        }
+        TextRenderer.DrawText(g, pretty, BodyStrong, new Rectangle(x, y, maxWidth, h), t.Text,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+        return x + maxWidth;
+    }
+
+    private static int KeyWidth(string part, bool big, int h) =>
+        Math.Max(h, TextRenderer.MeasureText(part, big ? SubtitleStrong : BodyStrong).Width + S(big ? 24 : 16));
+
+    private static int TotalWidth(string[] parts, bool big, int h) => parts.Sum(p => KeyWidth(p, big, h)) + (parts.Length - 1) * S(22);
+
+    private static int Caps(Graphics g, Theme t, string[] parts, int x, int y, int h, bool big)
     {
         var font = big ? SubtitleStrong : BodyStrong;
-        var parts = Hotkey.Pretty(hotkey).Split('+');
         for (int i = 0; i < parts.Length; i++)
         {
-            var sz = TextRenderer.MeasureText(parts[i], font);
-            int w = Math.Max(h, sz.Width + S(big ? 24 : 16));
+            int w = KeyWidth(parts[i], big, h);
             var key = new Rectangle(x, y, w, h);
             // the key's lower edge gives it some depth
             FillRounded(g, Blend(t.Input, t.Text, 0.12f), Color.Empty, new Rectangle(x, y + S(3), w, h), S(10));

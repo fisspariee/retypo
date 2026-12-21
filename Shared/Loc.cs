@@ -45,6 +45,20 @@ public static class L
 
     public static string F(string ru, params object?[] args) => string.Format(Culture, T(ru), args);
 
+    /// <summary>
+    /// Text with a number in the right plural form. <paramref name="ruForms"/> is "{0} символ|{0} символа|{0} символов"
+    /// (one, few, many); strings.tsv gives three forms for Ukrainian and two for English.
+    /// </summary>
+    public static string P(long n, string ruForms)
+    {
+        var forms = T(ruForms).Split('|');
+        long a = Math.Abs(n);
+        int i = Lang == En
+            ? (a == 1 ? 0 : 1)
+            : a % 10 == 1 && a % 100 != 11 ? 0 : a % 10 is >= 2 and <= 4 && a % 100 is < 12 or > 14 ? 1 : 2;
+        return string.Format(Culture, forms[Math.Min(i, forms.Length - 1)], n);
+    }
+
     /// <summary>Name of a language in that language, for the pickers.</summary>
     public static string NameOf(string lang) => lang == Uk ? "Українська" : lang == En ? "English" : "Русский";
 
