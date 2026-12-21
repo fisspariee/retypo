@@ -869,7 +869,8 @@ internal sealed class SettingsForm : Form
 
     // ================================================================ Excluded apps
     private StackPanel _exPage = null!;
-    private readonly List<SettingCard> _exCards = new();
+    private SettingCard _exAddCard = null!;
+    private ChipList _exChips = null!;
 
     private Control BuildExcluded()
     {
@@ -910,6 +911,16 @@ internal sealed class SettingsForm : Form
             L.T("Горячая клавиша там работает. Добавить текущую программу можно и из меню в трее"),
             Row(livePick, addLive));
         p.Controls.Add(_liveAppsCard);
+
+        // Chips glued under each card: one compact block however long the list grows.
+        _wordChips = new ChipList(_t, L.T("Снова переключать это слово"));
+        _wordChips.Removed += w => { _cfg.LiveIgnoreWords.RemoveAll(x => x == w); RebuildLiveLists(); Changed(); };
+        p.Controls.Add(_wordChips);
+        p.Controls.SetChildIndex(_wordChips, p.Controls.GetChildIndex(_wordsCard) + 1);
+        _appChips = new ChipList(_t, L.T("Снова исправлять в этой программе"));
+        _appChips.Removed += a => { _cfg.LiveExcludedApps.RemoveAll(x => x == a); RebuildLiveLists(); Changed(); };
+        p.Controls.Add(_appChips);
+        p.Controls.SetChildIndex(_appChips, p.Controls.GetChildIndex(_liveAppsCard) + 1);
         RebuildLiveLists();
 
         // ---- programs where Retypo does nothing
@@ -929,17 +940,19 @@ internal sealed class SettingsForm : Form
             RebuildExcluded();
             Changed();
         };
-        var addCard = Card(Glyph.Add, L.T("Добавить программу"), L.T("Выберите из запущенных или впишите имя, например game.exe"),
+        _exAddCard = Card(Glyph.Add, L.T("Добавить программу"), L.T("Выберите из запущенных или впишите имя, например game.exe"),
             Row(pick, add));
-        addCard.Margin = new Padding(0, 0, 0, S(14));
-        p.Controls.Add(addCard);
-        p.Controls.Add(Header(L.T("Сейчас исключены")));
+        p.Controls.Add(_exAddCard);
+        // The excluded programs as chips under the card that adds them, like the two lists above.
+        _exChips = new ChipList(_t, L.T("Убрать из исключений"));
+        _exChips.Removed += a => { _cfg.ExcludedApps.RemoveAll(x => x == a); RebuildExcluded(); Changed(); };
+        p.Controls.Add(_exChips);
         RebuildExcluded();
         return p;
     }
 
     private SettingCard _wordsCard = null!, _liveAppsCard = null!;
-    private readonly List<SettingCard> _wordCards = new(), _liveAppCards = new();
+    private ChipList _wordChips = null!, _appChips = null!;
 
     private static string ExeName(string text)
     {
@@ -964,55 +977,24 @@ internal sealed class SettingsForm : Form
         return pick;
     }
 
-    /// <summary>The words not to switch and the programs without the typing fix, as rows under their cards.</summary>
+    /// <summary>The words not to switch and the programs without the typing fix, as chips under their cards.</summary>
     private void RebuildLiveLists()
     {
-        void Fill(List<SettingCard> cards, SettingCard head, IEnumerable<string> items, string glyph, string tip, Action<string> remove)
-        {
-            foreach (var c in cards) { _exPage.Controls.Remove(c); c.Dispose(); }
-            cards.Clear();
-            foreach (var item in items)
-            {
-                var del = new FluentButton(_t, "", false, Glyph.Delete);
-                new ToolTip().SetToolTip(del, tip);
-                var name = item;
-                del.Click += (_, _) => { remove(name); RebuildLiveLists(); Changed(); };
-                var card = Card(glyph, item, null, del);
-                card.MinHeight = S(48);
-                cards.Add(card);
-            }
-            Join(new[] { head }.Concat(cards).ToArray());
-            int at = _exPage.Controls.GetChildIndex(head);
-            for (int i = 0; i < cards.Count; i++)
-            {
-                _exPage.Controls.Add(cards[i]);
-                _exPage.Controls.SetChildIndex(cards[i], at + 1 + i);
-            }
-        }
-        Fill(_wordCards, _wordsCard, _cfg.LiveIgnoreWords.OrderBy(w => w), Glyph.Text, L.T("Снова переключать это слово"),
-            w => _cfg.LiveIgnoreWords.RemoveAll(x => x == w));
-        Fill(_liveAppCards, _liveAppsCard, _cfg.LiveExcludedApps.OrderBy(a => a), Glyph.App, L.T("Снова исправлять в этой программе"),
-            a => _cfg.LiveExcludedApps.RemoveAll(x => x == a));
-        _liveAppsCard.Margin = new Padding(0, _wordCards.Count > 0 ? S(14) : 0, 0, 0); // a gap only to end the list of words above
+        _wordChips.SetItems(_cfg.LiveIgnoreWords);
+        _appChips.SetItems(_cfg.LiveExcludedApps);
+        _wordsCard.JoinBottom = _wordChips.Visible;   // card and chips read as one block
+        _liveAppsCard.JoinBottom = _appChips.Visible;
+        _wordsCard.Invalidate();
+        _liveAppsCard.Invalidate();
+        _liveAppsCard.Margin = new Padding(0, _wordChips.Visible ? S(14) : 0, 0, 0); // a gap only to end the words above
         _exPage.PerformLayout();
     }
 
     private void RebuildExcluded()
     {
-        foreach (var c in _exCards) { _exPage.Controls.Remove(c); c.Dispose(); }
-        _exCards.Clear();
-        foreach (var app in _cfg.ExcludedApps.OrderBy(a => a))
-        {
-            var del = new FluentButton(_t, "", false, Glyph.Delete);
-            new ToolTip().SetToolTip(del, L.T("Убрать из исключений"));
-            var name = app;
-            del.Click += (_, _) => { _cfg.ExcludedApps.RemoveAll(a => a == name); RebuildExcluded(); Changed(); };
-            var card = Card(Glyph.App, app, null, del);
-            card.MinHeight = S(48);
-            _exCards.Add(card);
-        }
-        Join(_exCards.ToArray());
-        foreach (var c in _exCards) _exPage.Controls.Add(c);
+        _exChips.SetItems(_cfg.ExcludedApps);
+        _exAddCard.JoinBottom = _exChips.Visible;
+        _exAddCard.Invalidate();
         _exPage.PerformLayout();
     }
 

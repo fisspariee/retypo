@@ -769,3 +769,167 @@ internal static class Startup
         else k.DeleteValue("Retypo", false);
     }
 }
+
+/// <summary>
+/// Removable words or program names as rounded chips that wrap into rows, glued under the card above
+/// (one chip per item instead of one full-width card per item, so a long list stays short).
+/// The × removes an item; with the keyboard, arrows pick a chip and Delete removes it.
+/// </summary>
+internal sealed class ChipList : CardPanel, IAutoHeight
+{
+    private readonly Theme _t;
+    private readonly string _removeTip;
+    private readonly ToolTip _tip = new() { InitialDelay = 400 };
+    private List<string> _items = new();
+    private readonly List<(Rectangle chip, Rectangle x, bool cut)> _boxes = new();
+    private int _hover = -1, _focus = -1;
+    private bool _hoverX;
+    private string? _tipText;
+    public event Action<string>? Removed;
+
+    private const TextFormatFlags OneLine = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
+    private static int ChipH => S(30);
+    private static int XW => S(28);
+    private static int PadL => S(12);
+    private static int Gap => S(8);
+    private static int Left0 => S(70);   // lines up with the card title above
+    private static int Right0 => S(22);
+    private static int Top0 => S(2);
+    private static int Bottom0 => S(16);
+
+    public ChipList(Theme t, string removeTip) : base(t)
+    {
+        _t = t;
+        _removeTip = removeTip;
+        AttachToPrevious = true;
+        TabStop = true;
+        SetStyle(ControlStyles.Selectable, true);
+    }
+
+    /// <summary>Items in natural order: "nick2" before "nick10", like Explorer.</summary>
+    public void SetItems(IEnumerable<string> items)
+    {
+        _items = new List<string>(items);
+        _items.Sort(Native.CompareNatural);
+        _hover = -1;
+        if (_focus >= _items.Count) _focus = _items.Count - 1;
+        Visible = _items.Count > 0;
+        Parent?.PerformLayout();
+        Invalidate();
+    }
+
+    /// <summary>Places the chips for a given width; returns the height they need.</summary>
+    private int Arrange(int width, List<(Rectangle, Rectangle, bool)>? into)
+    {
+        into?.Clear();
+        int maxW = Math.Max(S(80), width - Left0 - Right0);
+        int x = Left0, y = Top0;
+        foreach (var s in _items)
+        {
+            int full = PadL + TextRenderer.MeasureText(s, Body, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width + S(4) + XW;
+            int w = Math.Min(maxW, full);
+            if (x > Left0 && x + w > Left0 + maxW) { x = Left0; y += ChipH + Gap; }
+            var chip = new Rectangle(x, y, w, ChipH);
+            into?.Add((chip, new Rectangle(chip.Right - XW, y, XW, ChipH), full > w));
+            x += w + Gap;
+        }
+        return y + ChipH + Bottom0;
+    }
+
+    public int HeightFor(int width) => _items.Count == 0 ? 0 : Arrange(width, null);
+
+    protected override void OnLayout(LayoutEventArgs levent) { base.OnLayout(levent); Arrange(Width, _boxes); }
+
+    private (int index, bool onX) HitTest(Point p)
+    {
+        for (int i = 0; i < _boxes.Count; i++)
+            if (_boxes[i].chip.Contains(p)) return (i, _boxes[i].x.Contains(p));
+        return (-1, false);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var (i, onX) = HitTest(e.Location);
+        if (i != _hover || onX != _hoverX) { _hover = i; _hoverX = onX; Invalidate(); }
+        Cursor = onX ? Cursors.Hand : Cursors.Default;
+        // Tip: what × does, or the whole name when the chip had to cut it.
+        string? tip = i < 0 ? null : onX ? _removeTip : _boxes[i].cut ? _items[i] : null;
+        if (tip != _tipText) { _tipText = tip; _tip.SetToolTip(this, tip); }
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = -1; _hoverX = false; _tipText = null; _tip.SetToolTip(this, null);
+        Invalidate();
+    }
+
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        if (e.Button != MouseButtons.Left) return;
+        var (i, onX) = HitTest(e.Location);
+        if (i >= 0 && onX) Remove(i);
+    }
+
+    private void Remove(int i)
+    {
+        var item = _items[i];
+        _hover = -1;
+        Removed?.Invoke(item); // the owner updates the config and calls SetItems
+    }
+
+    protected override bool IsInputKey(Keys keyData) =>
+        keyData is Keys.Left or Keys.Right or Keys.Home or Keys.End || base.IsInputKey(keyData);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (_items.Count == 0) return;
+        int f = Math.Max(0, _focus);
+        switch (e.KeyCode)
+        {
+            case Keys.Left: _focus = Math.Max(0, f - 1); break;
+            case Keys.Right: _focus = Math.Min(_items.Count - 1, _focus < 0 ? 0 : f + 1); break;
+            case Keys.Home: _focus = 0; break;
+            case Keys.End: _focus = _items.Count - 1; break;
+            case Keys.Delete or Keys.Back: if (_focus >= 0) Remove(_focus); e.Handled = true; return;
+            default: return;
+        }
+        e.Handled = true;
+        Invalidate();
+    }
+
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); if (_focus < 0 && _items.Count > 0) _focus = 0; Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        for (int i = 0; i < _boxes.Count && i < _items.Count; i++)
+        {
+            var (chip, x, _) = _boxes[i];
+            bool hover = i == _hover;
+            FillRounded(g, hover ? Blend(_t.Input, _t.Text, 0.06f) : _t.Input, Color.Empty, chip, ChipH / 2);
+            if (Focused && i == _focus)
+                using (var pen = new Pen(_t.Text, Math.Max(1, S(2))))
+                using (var path = Rounded(new RectangleF(chip.X - S(2), chip.Y - S(2), chip.Width + S(4), chip.Height + S(4)), ChipH / 2 + S(2)))
+                    g.DrawPath(pen, path);
+            var text = new Rectangle(chip.X + PadL, chip.Y, chip.Width - PadL - XW, chip.Height);
+            TextRenderer.DrawText(g, _items[i], Body, text, _t.Text, OneLine | TextFormatFlags.NoPadding);
+            if (hover && _hoverX)
+            {
+                var c = new Rectangle(x.X + (x.Width - S(20)) / 2 - S(2), x.Y + (x.Height - S(20)) / 2, S(20), S(20));
+                using var b = new SolidBrush(Blend(_t.Input, _t.Text, 0.16f));
+                g.FillEllipse(b, c);
+            }
+            TextRenderer.DrawText(g, "\uE711", Icon12, new Rectangle(x.X - S(4), x.Y, x.Width, x.Height), hover && _hoverX ? _t.Text : _t.Muted,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding); // × (Cancel)
+        }
+    }
+
+    protected override void Dispose(bool disposing) { if (disposing) _tip.Dispose(); base.Dispose(disposing); }
+}

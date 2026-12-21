@@ -14,6 +14,12 @@ internal static class Native
     public const ushort VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
     public const ushort VK_HOME = 0x24, VK_LEFT = 0x25, VK_C = 0x43, VK_V = 0x56;
 
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int StrCmpLogicalW(string a, string b);
+
+    /// <summary>Explorer's order: numbers inside names compare as numbers ("nick2" before "nick10").</summary>
+    public static int CompareNatural(string a, string b) => StrCmpLogicalW(a, b);
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
 
